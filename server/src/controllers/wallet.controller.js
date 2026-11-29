@@ -11,6 +11,9 @@ const Wallet = require('../models/Wallet');
 const getBalance = async (req, res, next) => {
   try {
     const userId = req.userId;
+    // Move any old unsettled Matching/Leadership income into the wallet first,
+    // so the balance shown/used equals the member's full Total Income.
+    await require('../services/income.service').settlePendingIncomeForUser(userId);
     const summary = await WalletService.getBalanceSummary(userId);
 
     res.json({
@@ -29,6 +32,9 @@ const getBalance = async (req, res, next) => {
 const getWallet = async (req, res, next) => {
   try {
     const userId = req.userId;
+    // Move any old unsettled Matching/Leadership income into the wallet first,
+    // so the balance shown/used equals the member's full Total Income.
+    await require('../services/income.service').settlePendingIncomeForUser(userId);
     const { limit = 50, page = 1 } = req.query;
     const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
 

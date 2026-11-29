@@ -184,6 +184,12 @@ const WithdrawalsPage = () => {
   // fractional-hundred balance can't be withdrawn in full while keeping
   // this rule). Used on blur and by the preset/"Withdraw All" buttons so an
   // invalid amount never sits in the box once the member is done editing it.
+  // Largest amount the member can request right now: the balance rounded
+  // down to ₹100 (₹510 → ₹500). Below the minimum, nothing is withdrawable.
+  const maxWithdrawable = Math.floor(availableBalance / 100) * 100;
+  const canWithdraw = maxWithdrawable >= withdrawalConfig.minAmount;
+  const presetAmounts = [500, 1000, 1500, 2000, 5000].filter((p) => p >= withdrawalConfig.minAmount).slice(0, 3);
+
   const clampToValidWithdrawal = (raw) => {
     let n = Math.round(Number(raw) || 0);
     if (n <= 0) return '';
@@ -389,7 +395,7 @@ const WithdrawalsPage = () => {
                   Withdrawal Amount (₹) <span className={styles.reqStar}>*</span>
                 </label>
                 <span className={styles.rangeHint}>
-                  Min: ₹{withdrawalConfig.minAmount.toLocaleString('en-IN')} | Max: ₹{availableBalance.toLocaleString('en-IN')}
+                  Min: ₹{withdrawalConfig.minAmount.toLocaleString('en-IN')} | Max: ₹{(canWithdraw ? maxWithdrawable : 0).toLocaleString('en-IN')} · multiples of ₹100
                 </span>
               </div>
 
@@ -420,10 +426,12 @@ const WithdrawalsPage = () => {
 
               {/* Quick Select Preset Pills */}
               <div className={styles.presetPills}>
-                {[500, 1000, 1500].map((preset) => (
+                {presetAmounts.map((preset) => (
                   <button
                     key={preset}
                     type="button"
+                    disabled={preset > maxWithdrawable}
+                    title={preset > maxWithdrawable ? `Your balance allows up to ₹${maxWithdrawable.toLocaleString('en-IN')}` : undefined}
                     onClick={() => {
                       setAmount(clampToValidWithdrawal(Math.min(preset, availableBalance)));
                       if (fieldErrors.amount) setFieldErrors((prev) => ({ ...prev, amount: '' }));
@@ -435,15 +443,28 @@ const WithdrawalsPage = () => {
                 ))}
                 <button
                   type="button"
+                  disabled={!canWithdraw}
                   onClick={() => {
                     setAmount(clampToValidWithdrawal(availableBalance));
                     if (fieldErrors.amount) setFieldErrors((prev) => ({ ...prev, amount: '' }));
                   }}
                   className={styles.presetBtnFull}
                 >
-                  Withdraw All
+                  {canWithdraw ? `Withdraw All (₹${maxWithdrawable.toLocaleString('en-IN')})` : 'Withdraw All'}
                 </button>
               </div>
+
+              {!loading && !canWithdraw && (
+                <p className={styles.minNotice}>
+                  You can request a withdrawal once your balance reaches ₹{withdrawalConfig.minAmount.toLocaleString('en-IN')}
+                  {' '}— ₹{Math.max(0, withdrawalConfig.minAmount - availableBalance).toLocaleString('en-IN')} more to go.
+                </p>
+              )}
+              {canWithdraw && availableBalance > maxWithdrawable && (
+                <p className={styles.minNotice}>
+                  Withdrawals are in multiples of ₹100, so ₹{(availableBalance - maxWithdrawable).toLocaleString('en-IN', { maximumFractionDigits: 2 })} stays in your wallet for your next withdrawal.
+                </p>
+              )}
 
               {fieldErrors.amount && <span className={styles.errorText}>{fieldErrors.amount}</span>}
             </div>

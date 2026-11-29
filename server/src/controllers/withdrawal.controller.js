@@ -110,6 +110,9 @@ const createWithdrawal = async (req, res, next) => {
       });
     }
 
+    // Move any old unsettled Matching/Leadership income into the wallet first,
+    // so the balance shown/used equals the member's full Total Income.
+    await require('../services/income.service').settlePendingIncomeForUser(userId);
     const user = await User.findById(userId);
     let wallet = await Wallet.findOne({ userId });
 

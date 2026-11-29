@@ -119,6 +119,9 @@ const evaluateMemberRank = async (user) => {
 const getDashboardStats = async (req, res, next) => {
   try {
     const userId = req.userId;
+    // Move any old unsettled Matching/Leadership income into the wallet first,
+    // so the balance shown/used equals the member's full Total Income.
+    await require('../services/income.service').settlePendingIncomeForUser(userId);
     // IST business-day/week/month boundaries — see utils/businessDate.js.
     // Previously built from the Node process's own local time, which rolls
     // "today" over at UTC midnight (05:30 IST) on Vercel instead of actual

@@ -768,7 +768,15 @@ class IncomeService {
   // GET /api/cron/settle-daily-income route it's wired to). Every other
   // income type (referral, repurchase, franchise, etc.) is unaffected and
   // still credits to the wallet immediately, exactly as before.
-  static DEFERRED_SETTLEMENT_TYPES = ['MATCHING_INCOME', 'LEADERSHIP_INCOME_L1', 'LEADERSHIP_INCOME_L2', 'LEADERSHIP_INCOME_L3'];
+  //
+  // UPDATE (Nov 2026): business rule changed — a member's whole Total Income
+  // must be withdrawable, so Matching and Leadership now credit the wallet
+  // instantly like every other type (DEFERRED_SETTLEMENT_TYPES is empty).
+  // LEGACY_DEFERRED_TYPES is what settlement still sweeps: rows recorded
+  // under the old rule with walletSettledAt: null.
+  static DEFERRED_SETTLEMENT_TYPES = [];
+
+  static LEGACY_DEFERRED_TYPES = ['MATCHING_INCOME', 'LEADERSHIP_INCOME_L1', 'LEADERSHIP_INCOME_L2', 'LEADERSHIP_INCOME_L3'];
 
   async creditIncome(userId, amount, type, sourceId, sourceModel, kbp, rate, metadata = {}) {
     if (amount <= 0) return null;
@@ -893,16 +901,19 @@ class IncomeService {
    *   fully-closed day up to and including yesterday." Exposed as a
    *   parameter for tests / manual admin runs with an explicit cutoff.
    */
-  async settleDailyMatchingAndLeadershipIncome(cutoff = null) {
-    const settleBefore = cutoff || getBusinessDayStart(new Date());
-    const types = IncomeService.DEFERRED_SETTLEMENT_TYPES;
+  async settleDailyMatchingAndLeadershipIncome(cutoff = null, { userId: onlyUserId = null } = {}) {
+    // Nothing is deferred any more, so settle everything outstanding up to now.
+    const settleBefore = cutoff || new Date();
+    const types = IncomeService.LEGACY_DEFERRED_TYPES;
 
-    const unsettled = await IncomeTransaction.find({
+    const query = {
       type: { $in: types },
       status: 'CREDITED',
       walletSettledAt: null,
       createdAt: { $lt: settleBefore }
-    }).select('_id userId type creditedAmount createdAt').lean();
+    };
+    if (onlyUserId) query.userId = onlyUserId;
+    const unsettled = await IncomeTransaction.find(query).select('_id userId type creditedAmount createdAt').lean();
 
     const summary = { transactionsFound: unsettled.length, membersSettled: 0, totalSettled: 0, errors: [] };
     if (unsettled.length === 0) return summary;
@@ -923,37 +934,54 @@ class IncomeService {
       try {
         let memberSettled = 0;
 
-        for (const [bucketKey, txns] of Object.entries(buckets)) {
-          if (txns.length === 0) continue;
-          const total = txns.reduce((sum, t) => sum + Number(t.creditedAmount || 0), 0);
-          if (total <= 0) {
-            // Nothing owed (e.g. every row in this bucket was a 0-amount
-            // edge case) — still mark settled so it's never re-checked.
-            await IncomeTransaction.updateMany({ _id: { $in: txns.map((t) => t._id) } }, { $set: { walletSettledAt: new Date() } });
-            continue;
-          }
+        for (const [bucketKey, candidates] of Object.entries(buckets)) {
+          if (candidates.length === 0) continue;
+
+          // Claim the rows atomically BEFORE crediting: two overlapping runs
+          // (cron, admin button, a member opening the withdrawal page) can
+          // each only credit the rows they themselves claimed, so nothing is
+          // ever paid twice.
+          const claim = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+          const claimedAt = new Date();
+          await IncomeTransaction.updateMany(
+            { _id: { $in: candidates.map((t) => t._id) }, walletSettledAt: null },
+            { $set: { walletSettledAt: claimedAt, 'metadata.settlementClaim': claim } }
+          );
+          const txns = await IncomeTransaction.find({ 'metadata.settlementClaim': claim })
+            .select('_id type creditedAmount createdAt').lean();
+          if (txns.length === 0) continue; // another run got there first
+
+          const total = Math.round(txns.reduce((sum, t) => sum + Number(t.creditedAmount || 0), 0) * 100) / 100;
+          if (total <= 0) continue; // claimed rows stay marked settled
 
           const source = bucketKey === 'MATCHING_INCOME' ? 'MATCHING_INCOME' : 'LEADERSHIP_INCOME';
           const dateLabel = getBusinessDateString(txns[0].createdAt);
-          // skipLifetimeCounters: totalIncome/binaryIncome/leadershipIncome/
-          // User.lifetimeIncome were already recognized the instant each of
-          // these transactions was created (creditIncome ->
-          // WalletService#recognizeDeferredIncome) — this settlement call
-          // only moves the actual cash into incomeBalance, so it must not
-          // add those counters a second time.
-          const creditResult = await WalletService.credit(userId, total, source, null, {
-            description: `Daily settlement: ${bucketKey === 'MATCHING_INCOME' ? 'Matching' : 'Leadership'} Income for ${dateLabel} (${txns.length} transaction${txns.length === 1 ? '' : 's'})`,
-            settlementTransactionIds: txns.map((t) => String(t._id)),
-            settlementDate: dateLabel
-          }, null, null, { skipLifetimeCounters: true });
-
-          if (!creditResult || !creditResult.success) {
-            throw new Error(`Wallet credit failed for ${bucketKey} bucket`);
+          let creditResult;
+          try {
+            // skipLifetimeCounters: totalIncome/binaryIncome/leadershipIncome/
+            // User.lifetimeIncome were already recognized the instant each of
+            // these transactions was created (creditIncome ->
+            // WalletService#recognizeDeferredIncome) — this settlement call
+            // only moves the actual cash into incomeBalance, so it must not
+            // add those counters a second time.
+            creditResult = await WalletService.credit(userId, total, source, null, {
+              description: `${bucketKey === 'MATCHING_INCOME' ? 'Matching' : 'Leadership'} Income settlement (${txns.length} transaction${txns.length === 1 ? '' : 's'}, from ${dateLabel})`,
+              settlementTransactionIds: txns.map((t) => String(t._id)),
+              settlementDate: dateLabel
+            }, null, null, { skipLifetimeCounters: true });
+            if (!creditResult || !creditResult.success) throw new Error(`Wallet credit failed for ${bucketKey} bucket`);
+          } catch (creditErr) {
+            // Release the claim so a later run can retry these rows.
+            await IncomeTransaction.updateMany(
+              { 'metadata.settlementClaim': claim },
+              { $set: { walletSettledAt: null }, $unset: { 'metadata.settlementClaim': '' } }
+            );
+            throw creditErr;
           }
 
           await IncomeTransaction.updateMany(
-            { _id: { $in: txns.map((t) => t._id) } },
-            { $set: { walletSettledAt: new Date(), 'metadata.settlementWalletTransactionId': creditResult.transaction._id } }
+            { 'metadata.settlementClaim': claim },
+            { $set: { 'metadata.settlementWalletTransactionId': creditResult.transaction._id } }
           );
 
           memberSettled += total;
@@ -969,7 +997,26 @@ class IncomeService {
       }
     }
 
+    summary.totalSettled = Math.round(summary.totalSettled * 100) / 100;
     return summary;
+  }
+
+  /**
+   * Moves any of this member's old unsettled Matching/Leadership income into
+   * their wallet. Called before withdrawal balances are read so a member can
+   * always withdraw their full Total Income. Never throws.
+   */
+  async settlePendingIncomeForUser(userId) {
+    try {
+      const has = await IncomeTransaction.exists({
+        userId, type: { $in: IncomeService.LEGACY_DEFERRED_TYPES }, status: 'CREDITED', walletSettledAt: null
+      });
+      if (!has) return null;
+      return await this.settleDailyMatchingAndLeadershipIncome(new Date(), { userId });
+    } catch (err) {
+      console.error(`   ❌ settlePendingIncomeForUser failed for ${userId}:`, err.message);
+      return null;
+    }
   }
 
   async getUserEmail(userId) {
