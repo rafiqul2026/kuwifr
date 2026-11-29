@@ -1353,3 +1353,36 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* 📱 Phone polish (keep last) */
+@media (max-width: 640px) {
+  .pageTitle { font-size: 21px; line-height: 1.25; }
+  .walletAmount { font-size: 22px; }
+  .kbpSummaryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kbpSummarySide { font-size: 16px; }
+}
+@media (max-width: 640px) {
+  /* Total wallet full width; self + downline side by side, compact. */
+  .walletGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .walletGrid > .totalWallet { grid-column: 1 / -1; }
+  .walletCard { padding: 12px; }
+  .walletTop { margin-bottom: 8px; }
+  .walletIcon { font-size: 16px; }
+  .walletChip { font-size: 9.5px; padding: 3px 7px; }
+  .walletGrid .walletAmount { font-size: 19px; }
+  .walletGrid > .totalWallet .walletAmount { font-size: 24px; }
+  .walletAmount small { font-size: 13px; }
+  .walletFooter { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11px; padding-top: 8px; }
+}
+@media (max-width: 640px) {
+  .kbpSummaryCard { padding: 11px 12px; }
+  .kbpSummaryHeader { gap: 6px; align-items: flex-start; }
+  .kbpSummaryIcon { font-size: 13px; }
+  .kbpSummaryHeader h4 { font-size: 11.5px; line-height: 1.3; }
+}
+
+/* 📲 Tablet: total wallet full width, self + downline side by side */
+@media (min-width: 641px) and (max-width: 992px) {
+  .walletGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .walletGrid > .totalWallet { grid-column: 1 / -1; }
+}

@@ -139,7 +139,7 @@ const WalletPage = () => {
       id: 'income',
       label: 'Income Wallet',
       value: wallet.incomeBalance || 0,
-      sublabel: 'Referral instant · Matching/Leadership settle nightly',
+      sublabel: 'All income credited instantly · withdrawable',
       icon: '💵',
       gradientClass: styles.cardIncome
     },

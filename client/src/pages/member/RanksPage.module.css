@@ -673,3 +673,33 @@
     align-items: flex-start;
   }
 }
+/* ============================================================
+   📱 Phone polish (keep last so it wins over earlier breakpoints)
+   ============================================================ */
+@media (max-width: 640px) {
+  /* Header: title block full width, stars pill on its own row below
+     (was squeezed into a narrow column next to the pill). */
+  .pageHeader { flex-direction: column; gap: 12px; }
+  .headerTitleWrap { width: 100%; max-width: none; }
+  .pageTitle { font-size: 22px; line-height: 1.2; }
+  .pageSubtitle { font-size: 13px; line-height: 1.5; }
+  .starsCount { align-self: stretch; justify-content: center; padding: 8px 14px; }
+
+  /* Current rank card: smaller type, stats spread full width. */
+  .currentRankCard { padding: 18px 16px; gap: 14px; }
+  .currentRankLeft { gap: 12px; }
+  .currentRankBadge { width: 46px; height: 46px; }
+  .currentRankName { font-size: 18px; line-height: 1.25; }
+  .currentRankRight { width: 100%; }
+  .achievementStats { width: 100%; justify-content: space-around; padding: 8px 12px; }
+  .statNumber { font-size: 16px; }
+
+  /* Snapshot tiles two-up. */
+  .snapshotGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .snapshotCard { padding: 10px 11px; }
+  .snapshotCardTitle { font-size: 9.5px; letter-spacing: 0.2px; }
+  .snapshotValueText { font-size: 13px; }
+  .snapshotSub { font-size: 10px; }
+  .snapshotIconBox { width: 24px; height: 24px; font-size: 12px; }
+  .snapshotDualBox { flex-direction: column; align-items: flex-start; gap: 2px; padding: 5px 8px; font-size: 11.5px; }
+}

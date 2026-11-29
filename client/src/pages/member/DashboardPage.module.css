@@ -2058,3 +2058,41 @@
     min-width: 70px;
   }
 }
+/* ============================================================
+   📱 Phone polish (keep last so it wins over earlier breakpoints)
+   ============================================================ */
+@media (max-width: 640px) {
+  /* Inactive banner: text gets the full width, button drops below it
+     instead of squeezing the message into a narrow column. */
+  .activationNoticeBanner {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 12px 14px;
+    gap: 8px 10px;
+  }
+  .noticeTextBox {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .noticeTextBox h4 { font-size: 13px; }
+  .noticeTextBox p { font-size: 12px; line-height: 1.45; }
+  .noticeActionBtn {
+    margin-left: 0;
+    width: 100%;
+    text-align: center;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+
+  /* KPI tiles two-up instead of one per row. */
+  .gradientKpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .gradientKpiCard { padding: 12px; }
+  .gradientKpiTop { gap: 6px; margin-bottom: 6px; }
+  .gradientKpiIcon { font-size: 13px; }
+  .gradientKpiLabel { font-size: 10px; letter-spacing: 0.2px; }
+  .gradientKpiValue { font-size: 18px; }
+  .gradientKpiSub { font-size: 10.5px; line-height: 1.35; }
+}

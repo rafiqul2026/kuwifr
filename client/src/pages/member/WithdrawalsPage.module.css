@@ -617,3 +617,22 @@
 .windowIcon { font-size: 22px; line-height: 1; }
 .windowOpen { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
 .windowClosed { background: #fff7e6; border-color: #fde2b0; color: #7a4d00; }
+
+/* 📱 Phone polish (keep last) */
+@media (max-width: 640px) {
+  .pageTitle { font-size: 22px; }
+  .balanceValue { font-size: 22px; }
+  .gradientKpiGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .gradientKpiCard { padding: 10px; }
+  .gradientKpiTop { gap: 4px; margin-bottom: 4px; }
+  .gradientKpiIcon { display: none; }
+  .gradientKpiLabel { font-size: 9px; letter-spacing: 0.1px; }
+  .gradientKpiValue { font-size: 16px; }
+  .gradientKpiSub { display: none; }
+  /* "Withdrawal Amount" label and the Min/Max hint stack instead of
+     squeezing side by side. */
+  .labelRow { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .rangeHint { font-size: 11px; }
+  .presetPills { flex-wrap: wrap; }
+  .windowBanner { padding: 12px 14px; }
+}

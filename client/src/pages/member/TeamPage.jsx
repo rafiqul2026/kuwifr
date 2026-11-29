@@ -220,7 +220,7 @@ const TeamPage = () => {
       </div>
 
       {/* KPI Stats Cards */}
-      <div className={styles.metricsGrid} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <div className={styles.metricsGrid}>
         <div className={`${styles.kpiCard} ${styles.kpiBlue}`}>
           <div className={styles.kpiContent}>
             <span className={styles.kpiTitle}>Direct Referrals</span>

@@ -615,3 +615,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 📱 Phone polish (keep last) */
+@media (max-width: 640px) {
+  .pageTitle { font-size: 21px; }
+  .totalValue { font-size: 22px; }
+  .walletCardsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .walletCard { padding: 11px; }
+  .walletCardTop { gap: 6px; }
+  .walletCardIcon { font-size: 13px; }
+  .walletCardLabel { font-size: 9.5px; letter-spacing: 0.2px; }
+  .walletCardValue { font-size: 16px; }
+  .walletCardSub { font-size: 10px; line-height: 1.35; }
+}

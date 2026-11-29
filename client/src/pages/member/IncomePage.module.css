@@ -486,3 +486,15 @@
     width: 100%;
   }
 }
+/* 📱 Phone polish (keep last) */
+@media (max-width: 640px) {
+  .pageTitle { font-size: 22px; }
+  .pageSubtitle { font-size: 12.5px; }
+  .snapshotGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .snapshotCard { padding: 11px; }
+  .snapshotCardTitle { font-size: 9.5px; letter-spacing: 0.2px; }
+  .snapshotIconBox { width: 24px; height: 24px; font-size: 12px; }
+  .snapshotValue { font-size: 16px; }
+  .streamOverviewGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .streamDetailTotal { font-size: 18px; }
+}

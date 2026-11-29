@@ -143,7 +143,7 @@
 /* KPI Summary Cards Grid */
 .metricsGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 16px;
   margin-bottom: 28px;
 }
@@ -1152,4 +1152,15 @@
     grid-template-columns: repeat(2, 1fr);
     gap: 6px;
   }
+}
+/* 📱 Phone polish (keep last) */
+@media (max-width: 640px) {
+  .pageTitle { font-size: 22px; }
+  .totalTeamCount { font-size: 22px; }
+  .metricsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpiCard { padding: 10px 11px; }
+  .kpiTitle { font-size: 9.5px; letter-spacing: 0.2px; }
+  .kpiNumber { font-size: 18px; }
+  .kpiSub { font-size: 10px; }
+  .secondaryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }

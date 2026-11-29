@@ -396,3 +396,19 @@
     text-align: center;
   }
 }
+
+/* 📱 Phone polish (keep last) */
+@media (max-width: 640px) {
+  .pageTitle { font-size: 21px; }
+  .breakdownItem { padding: 10px 12px; }
+  .breakdownLabel { font-size: 10px; }
+  .breakdownValue { font-size: 18px; }
+  .totalValue { font-size: 21px; }
+  .operator { font-size: 16px; margin: 2px 0; line-height: 1; }
+}
+
+/* 📲 Tablet: breakdown fits on one row (Direct + Matching = Total) */
+@media (min-width: 561px) and (max-width: 768px) {
+  .breakdownGrid { flex-direction: row; align-items: center; }
+  .breakdownGrid > * { min-width: 0; }
+}

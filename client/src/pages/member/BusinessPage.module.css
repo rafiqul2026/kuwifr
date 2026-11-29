@@ -266,3 +266,20 @@
     padding: 12px 12px 32px 12px;
   }
 }
+
+/* 📱 Phone polish (keep last) */
+@media (max-width: 640px) {
+  .pageTitle { font-size: 21px; }
+  .pageSubtitle { font-size: 12.5px; }
+  .businessGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .businessCard { padding: 11px 11px; }
+  .cardTitle { font-size: 9.5px; letter-spacing: 0.2px; }
+  .cardIconBox { width: 24px; height: 24px; font-size: 12px; }
+  .primaryMetric { font-size: 17px; }
+  .metricSubtitle { font-size: 10px; line-height: 1.35; }
+  .dualVolumeBox { padding: 6px 8px; gap: 4px; }
+  .sideLabelLeft, .sideLabelRight { font-size: 9.5px; }
+  .sideValueLeft, .sideValueRight { font-size: 14px; }
+  .sectionHeaderTitle { font-size: 16px; }
+  .sectionHeaderSubtitle { font-size: 12px; }
+}

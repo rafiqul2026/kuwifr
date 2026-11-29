@@ -1152,3 +1152,8 @@
   color: #0f766e;
   font-weight: 600;
 }
+
+/* 📲 Tablet: two package cards per row */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .packagesGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
