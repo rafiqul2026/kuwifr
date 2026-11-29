@@ -298,7 +298,7 @@ const AdminFundsPage = () => {
           </div>
           <h1 className={styles.title}>Fund Management</h1>
           <p className={styles.subtitle}>
-            Configure the 6 Life Tension-Free Funds, binary qualification KBP thresholds, monthly maintenance rules, and company turnover shares.
+            Configure the 6 Life Tension-Free Funds, binary qualification KBP thresholds, monthly maintenance rules, and Team Turn Over (TTO) shares.
           </p>
         </div>
 
@@ -359,7 +359,7 @@ const AdminFundsPage = () => {
           <span className={styles.statHelp}>Achieved volume milestones</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Total Company TTO Pool</span>
+          <span className={styles.statLabel}>Total Team Turn Over (TTO) Share</span>
           <strong className={`${styles.statValue} ${styles.amberText}`}>
             {cumulativePoolPercent.toFixed(1)}% TTO
           </strong>
@@ -443,7 +443,7 @@ const AdminFundsPage = () => {
                     </div>
                     <div className={styles.requirementItem}>
                       <span>Monthly Benefit</span>
-                      <strong className={styles.benefitHighlight}>{displayBenefit}% on Company TTO</strong>
+                      <strong className={styles.benefitHighlight}>{displayBenefit}% on Team Turn Over (TTO)</strong>
                     </div>
                   </div>
 
@@ -478,7 +478,7 @@ const AdminFundsPage = () => {
             <div className={styles.modalHeader}>
               <div>
                 <h2>Configure {editingFund.name}</h2>
-                <p>Update qualification thresholds, maintenance criteria, and company TTO share.</p>
+                <p>Update qualification thresholds, maintenance criteria, and Team Turn Over (TTO) share.</p>
               </div>
               <button
                 className={styles.closeModalBtn}

@@ -823,7 +823,7 @@ const AdminRanksPage = () => {
                     </span>
                   </div>
                   <small className={styles.fieldHelper}>
-                    Enter a number for a monthly % of company TTO, or a name such as &quot;Goa Tour&quot; to give a tour instead (no % salary for this rank).
+                    Enter a number for a monthly % of Team Turn Over (TTO), or a name such as &quot;Goa Tour&quot; to give a tour instead (no % salary for this rank).
                   </small>
                 </div>
 
