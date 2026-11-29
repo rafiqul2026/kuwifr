@@ -11,6 +11,7 @@ const BinaryService = require('../services/binary.service');
 const BinaryNode = require('../models/BinaryNode');
 const { getFullDownline } = require('../services/downline.service');
 const { logAdminAction } = require('../utils/auditLogger');
+const cloudinary = require('../config/cloudinary');
 
 /**
  * Get Admin Dashboard Overview Statistics (With Frontend Aliases)
@@ -423,6 +424,98 @@ const notifyKycDecision = async (userId, status, reason) => {
 };
 
 /**
+ * Another member holding a live claim (PENDING or VERIFIED) on this member's
+ * PAN, or null. Rejected submissions don't count.
+ */
+const findPanClash = async (user) => {
+  const pan = String(user.kyc?.panNumber || '').trim().toUpperCase();
+  if (!pan) return null;
+  return User.findOne({
+    _id: { $ne: user._id },
+    'kyc.panNumber': pan,
+    'kyc.status': { $in: ['PENDING', 'VERIFIED'] }
+  }).select('memberId fullName kyc.status').lean();
+};
+
+/**
+ * DELETE /api/admin/kyc/:id — remove a REJECTED KYC submission: the PAN and
+ * document images are cleared and the member goes back to "Not submitted",
+ * free to submit again. Only rejected submissions can be deleted.
+ */
+const deleteRejectedKYC = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid member.' });
+    }
+    const user = await User.findById(id).select('memberId fullName role kyc').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'Member not found.' });
+    if (user.kyc?.status !== 'REJECTED') {
+      return res.status(400).json({ success: false, message: 'Only a rejected KYC submission can be deleted.' });
+    }
+
+    // Conditional update so a member re-submitting at the same moment is never wiped.
+    const result = await User.updateOne(
+      { _id: user._id, 'kyc.status': 'REJECTED' },
+      {
+        $set: {
+          'kyc.status': 'NOT_SUBMITTED',
+          'kyc.panNumber': '',
+          'kyc.aadhaarNumber': '',
+          'kyc.aadhaarFront': { url: '', publicId: '' },
+          'kyc.aadhaarBack': { url: '', publicId: '' },
+          'kyc.panCard': { url: '', publicId: '' },
+          'kyc.rejectionReason': '',
+          'kyc.submittedAt': null,
+          'kyc.verifiedAt': null
+        }
+      }
+    );
+    if (result.modifiedCount === 0) {
+      return res.status(409).json({ success: false, message: 'This KYC changed while you were deleting it. Refresh and try again.' });
+    }
+
+    const publicIds = [user.kyc.aadhaarFront?.publicId, user.kyc.aadhaarBack?.publicId, user.kyc.panCard?.publicId].filter(Boolean);
+    await Promise.all(publicIds.map((pid) => cloudinary.uploader.destroy(pid).catch((err) => {
+      console.error(`Failed to remove KYC image ${pid}:`, err.message);
+    })));
+
+    await logAdminAction({
+      req,
+      action: 'KYC_DELETED',
+      module: 'MEMBERS',
+      targetId: user._id,
+      previousData: {
+        kycStatus: 'REJECTED',
+        panNumber: user.kyc.panNumber || '',
+        rejectionReason: user.kyc.rejectionReason || '',
+        submittedAt: user.kyc.submittedAt || null
+      },
+      newData: { memberId: user.memberId, kycStatus: 'NOT_SUBMITTED' }
+    });
+
+    try {
+      const Notification = require('../models/Notification');
+      await Notification.create({
+        userId: user._id, type: 'SYSTEM', priority: 'MEDIUM', title: 'Please submit your KYC again',
+        message: 'Your earlier rejected KYC submission has been removed. Please submit your Aadhaar and PAN details again with clear photos.',
+        icon: '📄', color: '#d97706', action: '/member/profile/kyc', actionLabel: 'Submit KYC'
+      });
+    } catch (err) {
+      console.error(`KYC delete notification failed for ${user._id}:`, err.message);
+    }
+
+    res.json({
+      success: true,
+      message: `Rejected KYC deleted for ${user.fullName} (${user.memberId}). They can submit KYC again.`,
+      data: { kycStatus: 'NOT_SUBMITTED' }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Applies one KYC decision. Uses a targeted update (not user.save()) so
  * unrelated validation on older member records can never block it.
  */
@@ -482,6 +575,16 @@ const reviewKYC = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'This member has not submitted KYC documents yet.' });
     }
 
+    if (status === 'VERIFIED') {
+      const clash = await findPanClash(user);
+      if (clash) {
+        return res.status(409).json({
+          success: false,
+          message: `PAN ${user.kyc.panNumber} is already ${clash.kyc.status === 'VERIFIED' ? 'verified' : 'submitted (pending)'} for ${clash.fullName} (${clash.memberId}). One PAN can only be used for one account — reject or delete that KYC first.`
+        });
+      }
+    }
+
     await applyKycDecision({ req, user, status, reason, manual: current !== 'PENDING' });
 
     res.json({
@@ -506,14 +609,22 @@ const bulkVerifyKYC = async (req, res, next) => {
     const users = await User.find({ _id: { $in: ids }, role: { $nin: KYC_ADMIN_ROLES }, 'kyc.status': 'PENDING' })
       .select('memberId fullName role kyc')
       .lean();
+    let verified = 0;
+    const panClashes = [];
     for (const user of users) {
+      // eslint-disable-next-line no-await-in-loop
+      if (await findPanClash(user)) { panClashes.push(user.memberId); continue; }
+      // eslint-disable-next-line no-await-in-loop
       await applyKycDecision({ req, user, status: 'VERIFIED', reason: '', manual: false });
+      verified += 1;
     }
     const skipped = ids.length - users.length;
     res.json({
       success: true,
-      message: `KYC verified for ${users.length} member(s).${skipped ? ` ${skipped} skipped (no longer pending).` : ''}`,
-      data: { verified: users.length, skipped }
+      message: `KYC verified for ${verified} member(s).`
+        + `${skipped ? ` ${skipped} skipped (no longer pending).` : ''}`
+        + `${panClashes.length ? ` ${panClashes.length} skipped — PAN already used by another member (${panClashes.join(', ')}).` : ''}`,
+      data: { verified, skipped: skipped + panClashes.length, panClashes }
     });
   } catch (error) {
     next(error);
@@ -998,6 +1109,7 @@ module.exports = {
   getPendingKYC,
   getKYCCounts,
   bulkVerifyKYC,
+  deleteRejectedKYC,
   reviewKYC,
   adjustWallet,
   initializeSystem

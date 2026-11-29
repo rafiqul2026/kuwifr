@@ -605,6 +605,7 @@ router.get('/kyc/counts', adminController.getKYCCounts);
 router.post('/kyc/review', adminController.reviewKYC);
 router.post('/kyc/bulk-verify', adminController.bulkVerifyKYC);
 router.put('/kyc/:id', adminController.reviewKYC);
+router.delete('/kyc/:id', adminController.deleteRejectedKYC);
 
 router.post('/wallet/adjust', adminController.adjustWallet);
 

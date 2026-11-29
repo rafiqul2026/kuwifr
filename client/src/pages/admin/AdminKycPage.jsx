@@ -95,14 +95,17 @@ const DecisionDialog = ({ member, mode, onClose, onDone }) => {
   const [saving, setSaving] = useState(false);
   useEscape(onClose);
   const reject = mode === 'REJECT';
-  const manual = !reject && (member.kyc?.status || 'NOT_SUBMITTED') === 'NOT_SUBMITTED';
+  const del = mode === 'DELETE';
+  const manual = !reject && !del && (member.kyc?.status || 'NOT_SUBMITTED') === 'NOT_SUBMITTED';
   const QUICK = ['Document image is blurred or unreadable', 'Name does not match the account', 'PAN number does not match the PAN card', 'Aadhaar back side missing or wrong'];
 
   const submit = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await api.post('/api/admin/kyc/review', { userId: member._id, status: reject ? 'REJECTED' : 'VERIFIED', rejectionReason: reason.trim() });
+      const res = del
+        ? await api.delete(`/api/admin/kyc/${member._id}`)
+        : await api.post('/api/admin/kyc/review', { userId: member._id, status: reject ? 'REJECTED' : 'VERIFIED', rejectionReason: reason.trim() });
       showNotification(res.data?.message || 'KYC updated.', 'success');
       onDone();
     } catch (err) {
@@ -116,13 +119,18 @@ const DecisionDialog = ({ member, mode, onClose, onDone }) => {
       <form className={fi.dialogSmall} onSubmit={submit} role="alertdialog" aria-modal="true" aria-labelledby="kyc-dlg-title">
         <div className={fi.dialogHead}>
           <div>
-            <h2 id="kyc-dlg-title" className={fi.dialogTitle}>{reject ? 'Reject KYC' : manual ? 'Verify KYC manually' : 'Verify KYC'}</h2>
+            <h2 id="kyc-dlg-title" className={fi.dialogTitle}>{del ? 'Delete rejected KYC' : reject ? 'Reject KYC' : manual ? 'Verify KYC manually' : 'Verify KYC'}</h2>
             <p className={fi.dialogSub}>{member.fullName} · {member.memberId}</p>
           </div>
           <button type="button" className={fi.closeBtn} onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className={fi.dialogBody}>
-          {reject ? (
+          {del ? (
+            <div className={fi.summaryWarn} style={{ marginTop: 0 }}>
+              This permanently removes the rejected submission: PAN <b>{member.kyc?.panNumber || '—'}</b> and all {DOCS.length} document images.
+              The member goes back to <b>Not submitted</b>, is notified, and can submit KYC again. This cannot be undone.
+            </div>
+          ) : reject ? (
             <>
               <p className={fi.hint}>The member is notified with this reason and can upload new documents.</p>
               <div className={fi.field}>
@@ -145,7 +153,9 @@ const DecisionDialog = ({ member, mode, onClose, onDone }) => {
         </div>
         <div className={fi.dialogFoot}>
           <button type="button" className={fi.btn} onClick={onClose}>Cancel</button>
-          {reject ? (
+          {del ? (
+            <button type="submit" className={fi.btnDanger} disabled={saving} autoFocus>{saving ? 'Deleting…' : 'Delete KYC'}</button>
+          ) : reject ? (
             <button type="submit" className={fi.btnDanger} disabled={saving || reason.trim().length < 3}>{saving ? 'Rejecting…' : 'Reject KYC'}</button>
           ) : (
             <button type="submit" className={k.btnVerify} disabled={saving}>{saving ? 'Verifying…' : 'Verify KYC'}</button>
@@ -223,7 +233,12 @@ const SubmissionCard = ({ m, tab, selectable, selected, onToggle, onDecide, onOp
             <button type="button" className={k.btnReject} onClick={() => onDecide('REJECT')}>Reject</button>
           </>
         )}
-        {tab === 'REJECTED' && <button type="button" className={k.btnVerify} onClick={() => onDecide('VERIFY')}>Verify anyway</button>}
+        {tab === 'REJECTED' && (
+          <>
+            <button type="button" className={k.btnVerify} onClick={() => onDecide('VERIFY')}>Verify anyway</button>
+            <button type="button" className={k.btnReject} onClick={() => onDecide('DELETE')}>🗑 Delete</button>
+          </>
+        )}
         {tab === 'NOT_SUBMITTED' && <button type="button" className={k.btnVerify} onClick={() => onDecide('VERIFY')}>Verify manually</button>}
         {tab === 'VERIFIED' && <button type="button" className={k.btnReject} onClick={() => onDecide('REJECT')}>Revoke</button>}
       </div>

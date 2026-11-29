@@ -921,16 +921,22 @@ const submitKYC = async (req, res, next) => {
 
     const cleanPan = panNumber ? panNumber.toUpperCase().trim() : '';
     if (cleanPan) {
-      // 🌟 Enforce 1 PAN per member ID across the entire system
+      // One PAN per member: only a live claim (PENDING or VERIFIED) blocks
+      // reuse. A REJECTED submission no longer holds the PAN, so the rightful
+      // owner can submit after someone else's attempt with it was rejected.
       const existingPanUser = await User.findOne({
         'kyc.panNumber': cleanPan,
+        'kyc.status': { $in: ['PENDING', 'VERIFIED'] },
         _id: { $ne: user._id }
-      });
+      }).select('memberId kyc.status').lean();
 
       if (existingPanUser) {
+        const verified = existingPanUser.kyc?.status === 'VERIFIED';
         return res.status(400).json({
           success: false,
-          message: `This PAN card is already registered and verified with another Member ID (${existingPanUser.memberId}). One PAN can only be used for one account.`
+          message: verified
+            ? `This PAN card is already verified with another Member ID (${existingPanUser.memberId}). One PAN can only be used for one account.`
+            : `This PAN card is already submitted for KYC by another Member ID (${existingPanUser.memberId}) and is awaiting review. If this is your PAN, please contact support.`
         });
       }
     }
@@ -986,7 +992,7 @@ const submitKYC = async (req, res, next) => {
     if (error.code === 11000) {
       return res.status(400).json({
         success: false,
-        message: 'Duplicate constraint conflict: This PAN card is already registered with another member ID.'
+        message: 'This PAN card is already in use with another Member ID. One PAN can only be used for one account.'
       });
     }
     next(error);
