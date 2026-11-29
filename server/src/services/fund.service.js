@@ -77,7 +77,57 @@ const FUND_PLANS = [
   }
 ];
 
+// Live fund plans: an admin-saved Fund document (configuredAt set) overrides
+// the defaults above; a fund never configured from the admin panel keeps the
+// default values. Fund documents created before Nov 2026 hold 0 for every
+// volume (they were seeded under field names the model doesn't have), so
+// they must NOT be trusted until an admin actually saves them.
+const PLAN_CACHE_MS = 15000;
+let planCache = { at: 0, plans: null };
+
+const toPlan = (base, doc) => {
+  if (!doc) return { ...base, isActive: true, configured: false };
+  const configured = !!doc.configuredAt;
+  return {
+    ...base,
+    _id: doc._id,
+    name: doc.name || base.name,
+    description: doc.description || '',
+    isActive: doc.isActive !== false,
+    configured,
+    configuredAt: doc.configuredAt || null,
+    ...(configured ? {
+      requiredLeftKBP: Number(doc.leftVolumeRequired) || 0,
+      requiredRightKBP: Number(doc.rightVolumeRequired) || 0,
+      maintenanceLeftKBP: Number(doc.maintenanceLeftVolume) || 0,
+      maintenanceRightKBP: Number(doc.maintenanceRightVolume) || 0,
+      benefitPercentage: Number(doc.ttoPercentage) || 0
+    } : {})
+  };
+};
+
 class FundService {
+  static DEFAULT_PLANS = FUND_PLANS;
+
+  /** Effective plans (admin config merged over defaults), in tier order. */
+  static async getPlans({ fresh = false } = {}) {
+    if (!fresh && planCache.plans && Date.now() - planCache.at < PLAN_CACHE_MS) return planCache.plans;
+    let docs = [];
+    try {
+      docs = await Fund.find({ code: { $in: FUND_PLANS.map((p) => p.code) } }).lean();
+    } catch (err) {
+      console.error('Fund plans load failed, using defaults:', err.message);
+    }
+    const byCode = new Map(docs.map((d) => [d.code, d]));
+    const plans = FUND_PLANS.map((base) => toPlan(base, byCode.get(base.code)));
+    planCache = { at: Date.now(), plans };
+    return plans;
+  }
+
+  static clearPlanCache() {
+    planCache = { at: 0, plans: null };
+  }
+
   /**
    * Seed all 6 Fund Definitions in Database
    */
@@ -179,11 +229,11 @@ class FundService {
    * { code, leftKBP, rightKBP, qualified } — leftKBP/rightKBP is that
    * tier's own waterfall-allocated (not raw cumulative) progress.
    */
-  static computeWaterfallProgress(leftTotal, rightTotal) {
+  static computeWaterfallProgress(leftTotal, rightTotal, plans = FUND_PLANS) {
     let leftRemaining = leftTotal;
     let rightRemaining = rightTotal;
 
-    return FUND_PLANS.map((plan) => {
+    return plans.map((plan) => {
       const leftKBP = Math.min(leftRemaining, plan.requiredLeftKBP);
       const rightKBP = Math.min(rightRemaining, plan.requiredRightKBP);
       const leftCompleted = leftKBP >= plan.requiredLeftKBP;
@@ -221,12 +271,13 @@ class FundService {
     const leftKBP = binaryNode.leftRepurchaseKBP || 0;
     const rightKBP = binaryNode.rightRepurchaseKBP || 0;
     const currentPeriod = this.currentPeriodKey();
-    const waterfall = this.computeWaterfallProgress(leftKBP, rightKBP);
+    const plans = await this.getPlans();
+    const waterfall = this.computeWaterfallProgress(leftKBP, rightKBP, plans);
 
     let allFoundationAchieved = true;
 
-    for (let i = 0; i < FUND_PLANS.length; i++) {
-      const plan = FUND_PLANS[i];
+    for (let i = 0; i < plans.length; i++) {
+      const plan = plans[i];
       const tier = waterfall[i];
       const isPension = plan.code === 'PENSION';
       // Pension's own slice is already gated behind every prior tier's slice
@@ -341,9 +392,10 @@ class FundService {
     // Each tier only shows its own waterfall-allocated slice of the
     // cumulative KBP (see computeWaterfallProgress) — not the flat lifetime
     // total — so a single order's KBP appears on exactly one card at a time.
-    const waterfall = this.computeWaterfallProgress(leftKBP, rightKBP);
+    const plans = await this.getPlans();
+    const waterfall = this.computeWaterfallProgress(leftKBP, rightKBP, plans);
 
-    const funds = FUND_PLANS.map((fund, i) => {
+    const funds = plans.map((fund, i) => {
       const isQualified = qualifiedCodes.has(fund.code);
       // Once qualified, keep the locked-in slice that was stored at
       // qualification time (matchedLeftKBP/matchedRightKBP) rather than the
@@ -461,7 +513,10 @@ class FundService {
     const results = { period: currentPeriod, totalCompanyTTO, paid: 0, skippedMaintenance: 0, funds: [] };
 
     // 2. Distribute Royalty for each Fund Tier
-    for (const plan of FUND_PLANS) {
+    const plans = await this.getPlans({ fresh: true });
+    for (const plan of plans) {
+      // A deactivated fund pays nothing this month.
+      if (plan.isActive === false) { results.funds.push({ code: plan.code, skipped: 'INACTIVE' }); continue; }
       const qualifiedMembers = await FundQualification.find({
         fundCode: plan.code,
         status: 'ACTIVE',

@@ -711,7 +711,12 @@ const RanksPage = () => {
                           🎁 <strong>Reward:</strong> {rank.reward}
                         </div>
                       )}
-                      {rank.salaryPercentage > 0 && isHighestAchieved && (
+                      {rank.royaltyTour && (
+                        <div className={styles.salaryTag}>
+                          🧳 <strong>Royalty Tour:</strong> {rank.royaltyTour}
+                        </div>
+                      )}
+                      {!rank.royaltyTour && rank.salaryPercentage > 0 && isHighestAchieved && (
                         <div className={styles.salaryTag}>
                           💰 <strong>Active Royalty:</strong> {(rank.salaryPercentage * 100).toFixed(2)}% on TTO monthly
                         </div>

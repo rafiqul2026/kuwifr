@@ -601,3 +601,19 @@
   font-size: 13px;
   line-height: 1.45;
 }
+
+/* Withdrawal window banner */
+.windowBanner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid;
+}
+.windowBanner strong { display: block; font-size: 15px; }
+.windowBanner p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.45; }
+.windowIcon { font-size: 22px; line-height: 1; }
+.windowOpen { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.windowClosed { background: #fff7e6; border-color: #fde2b0; color: #7a4d00; }

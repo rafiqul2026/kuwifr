@@ -77,6 +77,21 @@ const AdminMemberDetailPage = () => {
     }
   };
 
+  const [accessDays, setAccessDays] = useState('1');
+  const [savingAccess, setSavingAccess] = useState(false);
+  const setWithdrawalAccess = async (days) => {
+    setSavingAccess(true);
+    try {
+      const res = await api.post(`/api/admin/members/${id}/withdrawal-access`, { days });
+      setData((prev) => ({ ...prev, user: { ...prev.user, withdrawalAccessUntil: res.data?.data?.withdrawalAccessUntil || null } }));
+      showNotification(res.data?.message || 'Withdrawal access updated.', 'success');
+    } catch (err) {
+      showNotification(err.response?.data?.message || 'Could not update withdrawal access.', 'error');
+    } finally {
+      setSavingAccess(false);
+    }
+  };
+
   const handleLoginAsMember = async () => {
     const u = data?.user;
     if (!u || loggingIn) return;
@@ -179,6 +194,38 @@ const AdminMemberDetailPage = () => {
           </select>
         </div>
       </div>
+
+      {(() => {
+        const until = user.withdrawalAccessUntil ? new Date(user.withdrawalAccessUntil) : null;
+        const active = until && until.getTime() > Date.now();
+        return (
+          <div className={styles.withdrawAccess} role="region" aria-label="Withdrawal access">
+            <div>
+              <strong>💸 Withdrawal access</strong>
+              <p>
+                {active
+                  ? <>Open for this member until <b>{until.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</b>, even outside the regular withdrawal days.</>
+                  : 'Follows the regular withdrawal days (set in Settings). Open it for this member on any other day:'}
+              </p>
+            </div>
+            <div className={styles.withdrawAccessActions}>
+              <select value={accessDays} onChange={(e) => setAccessDays(e.target.value)} disabled={savingAccess} aria-label="How long">
+                <option value="1">Today only</option>
+                <option value="2">Today + tomorrow</option>
+                <option value="3">3 days</option>
+                <option value="7">7 days</option>
+                <option value="31">31 days</option>
+              </select>
+              <button type="button" className={styles.withdrawAccessBtn} disabled={savingAccess} onClick={() => setWithdrawalAccess(Number(accessDays))}>
+                {savingAccess ? 'Saving…' : active ? 'Update' : 'Open withdrawal'}
+              </button>
+              {active && (
+                <button type="button" className={styles.withdrawAccessRemove} disabled={savingAccess} onClick={() => setWithdrawalAccess(0)}>Remove</button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       <div className={styles.statGrid}>
         <div className={styles.statCard}>

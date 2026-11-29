@@ -24,6 +24,7 @@ router.post('/request', auth, withdrawalController.createWithdrawal);
 router.get('/', auth, withdrawalController.getMyWithdrawals);
 router.get('/my-requests', auth, withdrawalController.getMyWithdrawals);
 router.get('/my-withdrawals', auth, withdrawalController.getMyWithdrawals);
+router.get('/window', auth, withdrawalController.getWithdrawalWindowStatus);
 router.get('/stats', auth, withdrawalController.getMyWithdrawalStats);
 router.get('/my-stats', auth, withdrawalController.getMyWithdrawalStats);
 router.put('/bank-details', auth, withdrawalController.updateBankDetails);

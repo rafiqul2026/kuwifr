@@ -253,18 +253,14 @@ const AdminFundsPage = () => {
         isActive: Boolean(formData.isActive)
       };
 
-      try {
-        await api.put(`/api/admin/funds/${id}`, payload);
-      } catch {
-        await api.put(`/api/funds/${id}`, payload);
-      }
+      const res = await api.put(`/api/admin/funds/${id}`, payload);
 
-      showNotification('Fund configuration updated successfully!', 'success');
+      showNotification(res.data?.message || 'Fund configuration updated successfully!', 'success');
       setEditingFund(null);
       fetchFunds();
     } catch (err) {
       console.error('Update fund error:', err);
-      showNotification('Failed to update fund configuration.', 'error');
+      showNotification(err.response?.data?.message || 'Failed to update fund configuration.', 'error');
     } finally {
       setIsSubmitting(false);
     }

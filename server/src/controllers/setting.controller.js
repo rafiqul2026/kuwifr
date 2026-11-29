@@ -179,6 +179,15 @@ exports.updateSettings = async (req, res, next) => {
       if (updates.compensation) {
         const current = doc.compensation?.toObject?.() ?? doc.compensation ?? {};
         const incoming = updates.compensation;
+        if (incoming.withdrawal) {
+          const { cleanDays, cleanDates, istDateString } = require('../utils/withdrawalWindow');
+          if (incoming.withdrawal.allowedDays !== undefined) incoming.withdrawal.allowedDays = cleanDays(incoming.withdrawal.allowedDays);
+          if (incoming.withdrawal.extraOpenDates !== undefined) {
+            // Keep only today and future dates.
+            const today = istDateString();
+            incoming.withdrawal.extraOpenDates = cleanDates(incoming.withdrawal.extraOpenDates).filter((d) => d >= today).slice(0, 60);
+          }
+        }
         doc.compensation = {
           referral: { ...current.referral, ...incoming.referral },
           matching: { ...current.matching, ...incoming.matching },

@@ -43,6 +43,12 @@ const FundSchema = new mongoose.Schema({
     type: String,
     trim: true
   },
+  // Set when an admin saves this fund from the admin panel. Until then the
+  // built-in default plan (fund.service.js) applies — see FundService.getPlans.
+  configuredAt: {
+    type: Date,
+    default: null
+  },
   isActive: {
     type: Boolean,
     default: true

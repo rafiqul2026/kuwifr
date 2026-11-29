@@ -1,5 +1,6 @@
 // server/src/controllers/fund.controller.js
 // Production Controller for KUWIFR Life Tension Free Funds & TTO Royalty Engine
+const mongoose = require('mongoose');
 const Fund = require('../models/Fund');
 const User = require('../models/User');
 const FundQualification = require('../models/FundQualification');
@@ -123,13 +124,16 @@ const initializeFunds = async (req, res, next) => {
           ...item,
           leftKBPRequired: item.requiredLeftKBP,
           rightKBPRequired: item.requiredRightKBP,
-          isActive: true
+          isActive: true,
+          // Reset = back to the built-in default plan values.
+          configuredAt: null
         },
         { upsert: true, new: true }
       );
     }
+    FundService.clearPlanCache();
 
-    const funds = await Fund.find().sort({ order: 1 }).lean();
+    const funds = await FundService.getPlans({ fresh: true });
 
     return res.status(200).json({
       success: true,
@@ -149,33 +153,24 @@ const initializeFunds = async (req, res, next) => {
 const getAllFunds = async (req, res, next) => {
   try {
     await seedFundsIfEmpty();
+    const plans = await FundService.getPlans({ fresh: true });
 
-    let funds = await Fund.find().sort({ order: 1 }).lean();
-
-    if (!funds || funds.length === 0) {
-      funds = FUND_PLANS;
-    }
-
-    // Normalize keys so frontend receives both leftKBPRequired and requiredLeftKBP
-    const normalizedFunds = funds.map((f) => ({
-      ...f,
-      leftKBPRequired: f.leftKBPRequired !== undefined ? f.leftKBPRequired : f.requiredLeftKBP,
-      rightKBPRequired: f.rightKBPRequired !== undefined ? f.rightKBPRequired : f.requiredRightKBP,
-      requiredLeftKBP: f.requiredLeftKBP !== undefined ? f.requiredLeftKBP : f.leftKBPRequired,
-      requiredRightKBP: f.requiredRightKBP !== undefined ? f.requiredRightKBP : f.rightKBPRequired
+    // Effective values (what qualification and payouts actually use), under
+    // every key name the admin and member pages read.
+    const funds = plans.map((p) => ({
+      ...p,
+      requiredLeftKBP: p.requiredLeftKBP,
+      requiredRightKBP: p.requiredRightKBP,
+      leftKBPRequired: p.requiredLeftKBP,
+      rightKBPRequired: p.requiredRightKBP,
+      maintenanceLeftKBP: p.maintenanceLeftKBP,
+      maintenanceRightKBP: p.maintenanceRightKBP,
+      benefitPercentage: p.benefitPercentage
     }));
 
-    return res.status(200).json({
-      success: true,
-      data: { funds: normalizedFunds },
-      funds: normalizedFunds
-    });
+    return res.status(200).json({ success: true, data: { funds }, funds });
   } catch (error) {
-    return res.status(200).json({
-      success: true,
-      data: { funds: FUND_PLANS },
-      funds: FUND_PLANS
-    });
+    next(error);
   }
 };
 
@@ -330,39 +325,81 @@ const recalculateAllFundQualifications = async (req, res, next) => {
 const updateFund = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const updates = { ...req.body };
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid fund.' });
+    }
+    const fund = await Fund.findById(id);
+    if (!fund) return res.status(404).json({ success: false, message: 'Fund plan not found' });
 
-    if (updates.benefitPercentage !== undefined) {
-      let p = Number(updates.benefitPercentage);
-      if (p > 1) p = p / 100;
-      updates.benefitPercentage = p;
+    const b = req.body || {};
+    const num = (v) => (v === undefined || v === null || v === '' ? undefined : Number(v));
+    const set = {};
+
+    // Status-only toggle (Activate / Deactivate button).
+    if (b.isActive !== undefined) set.isActive = Boolean(b.isActive);
+    if (typeof b.name === 'string' && b.name.trim()) set.name = b.name.trim().slice(0, 80);
+    if (typeof b.description === 'string') set.description = b.description.trim().slice(0, 500);
+
+    const volumes = {
+      leftVolumeRequired: num(b.requiredLeftKBP ?? b.leftKBPRequired),
+      rightVolumeRequired: num(b.requiredRightKBP ?? b.rightKBPRequired),
+      maintenanceLeftVolume: num(b.maintenanceLeftKBP),
+      maintenanceRightVolume: num(b.maintenanceRightKBP)
+    };
+    let pct = num(b.benefitPercentage);
+    const touchesPlan = Object.values(volumes).some((v) => v !== undefined) || pct !== undefined;
+
+    if (touchesPlan) {
+      for (const [k, v] of Object.entries(volumes)) {
+        if (v === undefined) continue;
+        if (!Number.isFinite(v) || v < 0 || v > 1e10) {
+          return res.status(400).json({ success: false, message: 'KBP values must be numbers of 0 or more.' });
+        }
+        set[k] = Math.round(v);
+      }
+      if (pct !== undefined) {
+        // Stored as a fraction (0.02 = 2%). Accept either form; values above 1 are percents.
+        if (pct > 1) pct /= 100;
+        if (!Number.isFinite(pct) || pct < 0 || pct > 1) {
+          return res.status(400).json({ success: false, message: 'Benefit percentage must be between 0 and 100.' });
+        }
+        set.ttoPercentage = Math.round(pct * 1e6) / 1e6;
+      }
+      // First save from the admin panel: fill any field not sent with the
+      // value currently in effect, so nothing silently drops to 0.
+      if (!fund.configuredAt) {
+        const plan = (await FundService.getPlans({ fresh: true })).find((p) => p.code === fund.code);
+        if (plan) {
+          if (set.leftVolumeRequired === undefined) set.leftVolumeRequired = plan.requiredLeftKBP;
+          if (set.rightVolumeRequired === undefined) set.rightVolumeRequired = plan.requiredRightKBP;
+          if (set.maintenanceLeftVolume === undefined) set.maintenanceLeftVolume = plan.maintenanceLeftKBP;
+          if (set.maintenanceRightVolume === undefined) set.maintenanceRightVolume = plan.maintenanceRightKBP;
+          if (set.ttoPercentage === undefined) set.ttoPercentage = plan.benefitPercentage;
+        }
+      }
+      set.configuredAt = new Date();
     }
 
-    if (updates.requiredLeftKBP !== undefined) {
-      updates.requiredLeftKBP = Number(updates.requiredLeftKBP);
-      updates.leftKBPRequired = updates.requiredLeftKBP;
-    }
-    if (updates.requiredRightKBP !== undefined) {
-      updates.requiredRightKBP = Number(updates.requiredRightKBP);
-      updates.rightKBPRequired = updates.requiredRightKBP;
-    }
-    if (updates.maintenanceLeftKBP !== undefined) updates.maintenanceLeftKBP = Number(updates.maintenanceLeftKBP);
-    if (updates.maintenanceRightKBP !== undefined) updates.maintenanceRightKBP = Number(updates.maintenanceRightKBP);
-    if (updates.isActive !== undefined) updates.isActive = Boolean(updates.isActive);
+    const previous = fund.toObject();
+    const updated = await Fund.findByIdAndUpdate(id, { $set: set }, { new: true, runValidators: true });
+    FundService.clearPlanCache();
 
-    const updated = await Fund.findByIdAndUpdate(id, { $set: updates }, {
-      new: true,
-      runValidators: true
-    });
-
-    if (!updated) {
-      return res.status(404).json({ success: false, message: 'Fund plan not found' });
+    try {
+      const { logAdminAction } = require('../utils/auditLogger');
+      await logAdminAction({
+        req, action: 'FUND_UPDATED', module: 'FUNDS', targetId: fund._id,
+        previousData: { leftVolumeRequired: previous.leftVolumeRequired, rightVolumeRequired: previous.rightVolumeRequired, maintenanceLeftVolume: previous.maintenanceLeftVolume, maintenanceRightVolume: previous.maintenanceRightVolume, ttoPercentage: previous.ttoPercentage, isActive: previous.isActive, configuredAt: previous.configuredAt },
+        newData: { code: fund.code, ...set }
+      });
+    } catch (err) {
+      console.error('Fund audit log failed:', err.message);
     }
 
+    const plan = (await FundService.getPlans({ fresh: true })).find((p) => p.code === updated.code);
     return res.status(200).json({
       success: true,
-      message: 'Fund updated successfully',
-      data: { fund: updated }
+      message: `${updated.name} updated.`,
+      data: { fund: { ...plan, leftKBPRequired: plan.requiredLeftKBP, rightKBPRequired: plan.requiredRightKBP } }
     });
   } catch (error) {
     next(error);

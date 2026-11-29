@@ -74,6 +74,9 @@ const UserSchema = new mongoose.Schema(
       submittedAt: { type: Date, default: null },
       verifiedAt: { type: Date, default: null }
     },
+    // Admin-granted withdrawal access outside the regular withdrawal days
+    // (see utils/withdrawalWindow.js). null = follow the normal window.
+    withdrawalAccessUntil: { type: Date, default: null },
     sponsorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

@@ -200,8 +200,10 @@ const AdminRanksPage = () => {
     let displayPercent = '0';
     if (rank.salaryPercentage !== undefined) {
       const p = Number(rank.salaryPercentage);
-      displayPercent = p > 0 && p < 1 ? String(p * 100) : String(p);
+      displayPercent = p > 0 && p < 1 ? String(Math.round(p * 100 * 10000) / 10000) : String(p);
     }
+    // A tour royalty (e.g. "Goa Tour") is shown in the same box instead.
+    if (rank.royaltyTour) displayPercent = rank.royaltyTour;
 
     setFormData({
       name: rank.name || '',
@@ -234,8 +236,20 @@ const AdminRanksPage = () => {
       // 0.0075. The previous `<= 0.05` heuristic guessed small values were
       // already fractions and left them un-divided, which silently turned
       // an intended 0.03% into a stored 3% (100x too large).
-      const numPercent = parseFloat(formData.salaryPercentage) || 0;
+      // The royalty box takes either a % of TTO ("1", "0.75", "1%") or a
+      // tour/reward name ("Goa Tour"). Pure numbers are a salary %, anything
+      // else is saved as a tour and the % salary for this rank becomes 0.
+      const royaltyRaw = String(formData.salaryPercentage ?? '').trim();
+      const numericText = royaltyRaw.replace(/\s*%?\s*(tto)?$/i, '').trim();
+      const isNumber = numericText === '' || /^\d*\.?\d+$/.test(numericText);
+      if (isNumber && Number(numericText || 0) > 100) {
+        showNotification('Royalty percentage cannot be more than 100%.', 'warning');
+        setIsSubmitting(false);
+        return;
+      }
+      const numPercent = isNumber ? (parseFloat(numericText) || 0) : 0;
       const parsedSalaryDecimal = numPercent / 100;
+      const royaltyTour = isNumber ? '' : royaltyRaw.slice(0, 80);
 
       const payload = {
         ...formData,
@@ -243,7 +257,8 @@ const AdminRanksPage = () => {
         level: parseInt(formData.level, 10),
         starsRequired: parseInt(formData.starsRequired, 10) || 0,
         rewardValue: parseFloat(formData.rewardValue) || 0,
-        salaryPercentage: parsedSalaryDecimal
+        salaryPercentage: parsedSalaryDecimal,
+        royaltyTour
       };
 
       if (editingRank) {
@@ -425,7 +440,7 @@ const AdminRanksPage = () => {
                 <th>STARS REQUIRED</th>
                 <th>ACHIEVEMENT REWARD</th>
                 <th>REWARD VALUE</th>
-                <th>SALARY % (TTO)</th>
+                <th>ROYALTY (% TTO / TOUR)</th>
                 <th>STATUS</th>
                 <th style={{ textAlign: 'right' }}>ACTIONS</th>
               </tr>
@@ -475,8 +490,8 @@ const AdminRanksPage = () => {
                       </strong>
                     </td>
                     <td>
-                      <span className={`${styles.salaryPill} ${isSalaryActive ? styles.salaryActive : styles.salaryNone}`}>
-                        {isSalaryActive ? `${formattedPercent}% Monthly TTO` : '—'}
+                      <span className={`${styles.salaryPill} ${isSalaryActive || rank.royaltyTour ? styles.salaryActive : styles.salaryNone}`}>
+                        {rank.royaltyTour ? `🧳 ${rank.royaltyTour}` : isSalaryActive ? `${formattedPercent}% Monthly TTO` : '—'}
                       </span>
                     </td>
                     <td>
@@ -793,19 +808,22 @@ const AdminRanksPage = () => {
 
                 {/* Salary Percentage */}
                 <div className={styles.formGroup}>
-                  <label>Turnover Royalty Remuneration (% TTO)</label>
+                  <label htmlFor="rank-royalty">Turnover Royalty Remuneration (% TTO) / Tour</label>
                   <div className={styles.inputWithAddon}>
                     <input
-                      type="number"
-                      step="0.001"
+                      id="rank-royalty"
+                      type="text"
+                      maxLength={80}
                       value={formData.salaryPercentage}
                       onChange={(e) => setFormData({ ...formData, salaryPercentage: e.target.value })}
-                      placeholder="e.g. 1.0 (for 1% TTO)"
+                      placeholder="e.g. 1 (for 1% TTO) or Goa Tour"
                     />
-                    <span className={styles.inputAddon}>% TTO</span>
+                    <span className={styles.inputAddon}>
+                      {/^\s*\d*\.?\d*\s*%?\s*(tto)?\s*$/i.test(String(formData.salaryPercentage ?? '')) ? '% TTO' : 'Tour'}
+                    </span>
                   </div>
                   <small className={styles.fieldHelper}>
-                    Directly calculated from company 1% total monthly turnover pool.
+                    Enter a number for a monthly % of company TTO, or a name such as &quot;Goa Tour&quot; to give a tour instead (no % salary for this rank).
                   </small>
                 </div>
 

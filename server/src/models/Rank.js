@@ -70,6 +70,14 @@ const RankSchema = new mongoose.Schema({
     min: 0,
     max: 1
   },
+  // Non-cash royalty instead of a % of TTO, e.g. "Goa Tour". When set,
+  // salaryPercentage is 0 for this rank (no monthly TTO salary).
+  royaltyTour: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 80
+  },
   benefits: [{
     type: String,
     trim: true

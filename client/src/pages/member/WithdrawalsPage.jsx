@@ -48,6 +48,8 @@ const WithdrawalsPage = () => {
   const { showNotification } = useNotification();
 
   const [availableBalance, setAvailableBalance] = useState(0);
+  // Withdrawal window from the server (default: open Monday + Tuesday, IST).
+  const [windowState, setWindowState] = useState(null);
   const [withdrawals, setWithdrawals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -103,12 +105,14 @@ const WithdrawalsPage = () => {
     try {
       setLoading(true);
 
-      const [profileRes, statsRes, historyRes, settingsRes] = await Promise.all([
+      const [profileRes, statsRes, historyRes, settingsRes, windowRes] = await Promise.all([
         api.get('/api/users/profile').catch(() => null),
         api.get('/api/users/dashboard-stats').catch(() => null),
         api.get('/api/withdrawals/my-requests').catch(() => null),
-        api.get('/api/settings').catch(() => null)
+        api.get('/api/settings').catch(() => null),
+        api.get('/api/withdrawals/window').catch(() => null)
       ]);
+      setWindowState(windowRes?.data?.data?.window || null);
 
       applyWithdrawalConfig(settingsRes?.data?.data?.compensation?.withdrawal);
 
@@ -378,6 +382,25 @@ const WithdrawalsPage = () => {
         </div>
       </div>
 
+      {windowState && (
+        <div className={`${styles.windowBanner} ${windowState.open ? styles.windowOpen : styles.windowClosed}`} role="status">
+          <span className={styles.windowIcon} aria-hidden="true">{windowState.open ? '🟢' : '🗓️'}</span>
+          <div>
+            <strong>
+              {windowState.open
+                ? windowState.reason === 'MEMBER_ACCESS' ? 'Withdrawal opened for you' : 'Withdrawals are open today'
+                : windowState.reason === 'STOPPED' ? 'Withdrawals are paused' : 'Withdrawals are closed today'}
+            </strong>
+            <p>
+              {windowState.message}
+              {windowState.reason !== 'STOPPED' && windowState.allowedDays?.length > 0 && windowState.reason !== 'MEMBER_ACCESS' && windowState.open && (
+                <> Regular withdrawal days: {windowState.allowedDaysLabel}.</>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Main Grid */}
       <div className={styles.mainGrid}>
         {/* Left Column: Form */}
@@ -593,10 +616,14 @@ const WithdrawalsPage = () => {
             {/* Submit Action */}
             <button
               type="submit"
-              disabled={submitting || availableBalance < withdrawalConfig.minAmount}
+              disabled={submitting || availableBalance < withdrawalConfig.minAmount || windowState?.open === false}
               className={styles.submitBtn}
             >
-              {submitting ? 'Submitting Request...' : `Submit Request for ₹${numericAmount.toLocaleString('en-IN')}`}
+              {submitting
+                ? 'Submitting Request...'
+                : windowState?.open === false
+                  ? (windowState.nextOpenLabel ? `Opens ${windowState.nextOpenLabel}` : 'Withdrawals closed today')
+                  : `Submit Request for ₹${numericAmount.toLocaleString('en-IN')}`}
             </button>
           </form>
         </section>

@@ -57,6 +57,27 @@ const seedWithdrawalsIfEmpty = async () => {
  * settings (SettingsService.getWithdrawal) — defaults: ₹500 minimum,
  * 5% TDS + 5% Admin Handling Charge (10% total, 90% net to the member).
  */
+/**
+ * GET /api/withdrawals/window — whether this member can request a
+ * withdrawal right now, and when the next withdrawal day is.
+ */
+const getWithdrawalWindowStatus = async (req, res, next) => {
+  try {
+    const { getWithdrawalWindow } = require('../utils/withdrawalWindow');
+    const settings = await SettingsService.getWithdrawal();
+    const user = await User.findById(req.userId).select('withdrawalAccessUntil').lean();
+    const state = getWithdrawalWindow(settings, user);
+    if (settings.stopWithdrawals) {
+      state.open = false;
+      state.reason = 'STOPPED';
+      state.message = settings.stopWithdrawalsMessage || 'Withdrawals are temporarily paused. Please check back later.';
+    }
+    res.json({ success: true, data: { window: state } });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const createWithdrawal = async (req, res, next) => {
   try {
     const userId = req.userId || req.user?.id || req.user?._id;
@@ -89,6 +110,15 @@ const createWithdrawal = async (req, res, next) => {
         success: false,
         message: withdrawalSettings.stopWithdrawalsMessage || 'Withdrawals are temporarily paused. Please check back later.'
       });
+    }
+
+    // Withdrawal window (default Monday + Tuesday, IST), unless the admin
+    // opened today for everyone or granted this member access.
+    const { getWithdrawalWindow } = require('../utils/withdrawalWindow');
+    const windowUser = await User.findById(userId).select('withdrawalAccessUntil').lean();
+    const windowState = getWithdrawalWindow(withdrawalSettings, windowUser);
+    if (!windowState.open) {
+      return res.status(403).json({ success: false, code: 'WITHDRAWAL_WINDOW_CLOSED', message: windowState.message, data: { window: windowState } });
     }
 
     const minAmount = Number(withdrawalSettings.minAmount || 0);
@@ -732,6 +762,7 @@ const getWithdrawalStats = async (req, res, next) => {
 
 module.exports = {
   createWithdrawal,
+  getWithdrawalWindowStatus,
   getMyWithdrawals,
   getWithdrawalById,
   cancelWithdrawal,

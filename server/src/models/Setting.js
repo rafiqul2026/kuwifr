@@ -124,7 +124,12 @@ const settingSchema = new mongoose.Schema(
         // request (existing pending/approved requests are unaffected — this
         // only gates createWithdrawal). "MAKE ADMIN PANEL DYNAMIC" §2.
         stopWithdrawals: { type: Boolean, default: false },
-        stopWithdrawalsMessage: { type: String, default: 'Withdrawals are temporarily paused. Please check back later.' }
+        stopWithdrawalsMessage: { type: String, default: 'Withdrawals are temporarily paused. Please check back later.' },
+        // Withdrawal window: IST weekdays members may request (0 = Sunday
+        // .. 6 = Saturday; default Monday + Tuesday), plus extra
+        // 'YYYY-MM-DD' IST dates the admin opened for everyone.
+        allowedDays: { type: [Number], default: [1, 2] },
+        extraOpenDates: { type: [String], default: [] }
       },
 
       // Franchise commissions.

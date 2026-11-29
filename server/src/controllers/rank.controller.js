@@ -141,6 +141,7 @@ const createRank = async (req, res, next) => {
       reward,
       rewardValue,
       salaryPercentage,
+      royaltyTour,
       icon,
       color,
       isActive,
@@ -172,6 +173,11 @@ const createRank = async (req, res, next) => {
     if (parsedSalary > 1) {
       parsedSalary = parsedSalary / 100;
     }
+    const tour = String(royaltyTour || '').trim().slice(0, 80);
+    if (tour) parsedSalary = 0; // a tour replaces the % TTO salary
+    if (!Number.isFinite(parsedSalary) || parsedSalary < 0 || parsedSalary > 1) {
+      return res.status(400).json({ success: false, message: 'Royalty must be a percentage between 0 and 100, or a tour name.' });
+    }
 
     const newRank = await Rank.create({
       name: name.trim(),
@@ -181,6 +187,7 @@ const createRank = async (req, res, next) => {
       reward: reward || '',
       rewardValue: Number(rewardValue || 0),
       salaryPercentage: parsedSalary,
+      royaltyTour: tour,
       icon: icon || '⭐',
       color: color || '#2563eb',
       benefits: Array.isArray(benefits) ? benefits : ['Career progression perk'],
@@ -218,6 +225,13 @@ const updateRank = async (req, res, next) => {
         parsed = parsed / 100;
       }
       body.salaryPercentage = parsed;
+    }
+    if (body.royaltyTour !== undefined) {
+      body.royaltyTour = String(body.royaltyTour || '').trim().slice(0, 80);
+      if (body.royaltyTour) body.salaryPercentage = 0; // a tour replaces the % TTO salary
+    }
+    if (body.salaryPercentage !== undefined && (!Number.isFinite(body.salaryPercentage) || body.salaryPercentage < 0 || body.salaryPercentage > 1)) {
+      return res.status(400).json({ success: false, message: 'Royalty must be a percentage between 0 and 100, or a tour name.' });
     }
 
     if (body.isActive !== undefined) body.isActive = Boolean(body.isActive);

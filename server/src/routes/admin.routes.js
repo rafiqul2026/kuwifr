@@ -56,6 +56,7 @@ router.post('/members/:id/reset-password', adminController.resetMemberPassword);
 // Admin "Login as Member" — opens the member's dashboard in a short-lived,
 // audit-logged session. See auth.controller.js#impersonateMember.
 router.post('/members/:id/impersonate', require('../controllers/auth.controller').impersonateMember);
+router.post('/members/:id/withdrawal-access', adminController.setMemberWithdrawalAccess);
 
 // Permanent, irreversible member deletion — refuses to run unless the
 // member has zero downline (see adminController.deleteMember for the full

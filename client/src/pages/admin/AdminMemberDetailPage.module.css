@@ -402,3 +402,44 @@
   outline: 2px solid #008080;
   outline-offset: 2px;
 }
+
+/* Per-member withdrawal access */
+.withdrawAccess {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+}
+.withdrawAccess strong { color: #134e4a; font-size: 15px; }
+.withdrawAccess p { margin: 4px 0 0; color: #3f4f4d; font-size: 13.5px; line-height: 1.45; }
+.withdrawAccessActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.withdrawAccessActions select {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5d1;
+  background: #fff;
+  font: inherit;
+}
+.withdrawAccessBtn,
+.withdrawAccessRemove {
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+.withdrawAccessBtn { border: 1px solid #0f766e; background: #0f766e; color: #fff; }
+.withdrawAccessRemove { border: 1px solid #fecaca; background: #fff; color: #b91c1c; }
+.withdrawAccessBtn:disabled,
+.withdrawAccessRemove:disabled { opacity: 0.6; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .withdrawAccessActions { width: 100%; }
+  .withdrawAccessActions select { flex: 1; }
+}

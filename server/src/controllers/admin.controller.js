@@ -424,6 +424,62 @@ const notifyKycDecision = async (userId, status, reason) => {
 };
 
 /**
+ * POST /api/admin/members/:id/withdrawal-access  { days }
+ * Lets one member request withdrawals outside the regular withdrawal days.
+ * days = 1 → until the end of today (IST); N → until the end of the Nth day;
+ * 0 → remove the access. Max 31 days.
+ */
+const setMemberWithdrawalAccess = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const days = Number(req.body?.days);
+    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ success: false, message: 'Invalid member.' });
+    if (!Number.isInteger(days) || days < 0 || days > 31) {
+      return res.status(400).json({ success: false, message: 'Choose between 0 and 31 days.' });
+    }
+    const user = await User.findById(id).select('memberId fullName role withdrawalAccessUntil').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'Member not found.' });
+
+    const { getBusinessDayStart } = require('../utils/businessDate');
+    const until = days === 0 ? null : new Date(getBusinessDayStart(new Date()).getTime() + days * 86400000 - 1);
+    await User.updateOne({ _id: user._id }, { $set: { withdrawalAccessUntil: until } });
+
+    await logAdminAction({
+      req,
+      action: days === 0 ? 'WITHDRAWAL_ACCESS_REMOVED' : 'WITHDRAWAL_ACCESS_GRANTED',
+      module: 'WITHDRAWALS',
+      targetId: user._id,
+      previousData: { withdrawalAccessUntil: user.withdrawalAccessUntil || null },
+      newData: { memberId: user.memberId, withdrawalAccessUntil: until, days }
+    });
+
+    const untilLabel = until ? until.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : null;
+    if (until) {
+      try {
+        const Notification = require('../models/Notification');
+        await Notification.create({
+          userId: user._id, type: 'SYSTEM', priority: 'HIGH', title: 'Withdrawal opened for you',
+          message: `KUWIFR has opened withdrawals for your account until ${untilLabel}. You can request a payout now.`,
+          icon: '💸', color: '#0f766e', action: '/member/withdrawals', actionLabel: 'Withdraw now'
+        });
+      } catch (err) {
+        console.error(`Withdrawal access notification failed for ${user._id}:`, err.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: until
+        ? `${user.fullName} (${user.memberId}) can request withdrawals until ${untilLabel}.`
+        : `Special withdrawal access removed for ${user.fullName} (${user.memberId}). They follow the normal withdrawal days again.`,
+      data: { withdrawalAccessUntil: until }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Another member holding a live claim (PENDING or VERIFIED) on this member's
  * PAN, or null. Rejected submissions don't count.
  */
@@ -1110,6 +1166,7 @@ module.exports = {
   getKYCCounts,
   bulkVerifyKYC,
   deleteRejectedKYC,
+  setMemberWithdrawalAccess,
   reviewKYC,
   adjustWallet,
   initializeSystem

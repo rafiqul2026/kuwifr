@@ -42,7 +42,9 @@ const COMPENSATION_DEFAULTS = {
     serviceChargeRate: 0.05,
     tdsRate: 0.05,
     stopWithdrawals: false,
-    stopWithdrawalsMessage: 'Withdrawals are temporarily paused. Please check back later.'
+    stopWithdrawalsMessage: 'Withdrawals are temporarily paused. Please check back later.',
+    allowedDays: [1, 2],
+    extraOpenDates: []
   },
   franchise: {
     kspRate: 0.10,
@@ -101,6 +103,72 @@ const INITIAL_STATE = {
     currencyCode: 'INR'
   },
   compensation: COMPENSATION_DEFAULTS
+};
+
+// IST "today" as YYYY-MM-DD (matches the server's withdrawal window).
+const istToday = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Withdrawal days (IST) + extra dates opened for everyone. */
+const WithdrawalWindowFields = ({ withdrawal, onChange }) => {
+  const days = Array.isArray(withdrawal.allowedDays) ? withdrawal.allowedDays : [1, 2];
+  const today = istToday();
+  const dates = (Array.isArray(withdrawal.extraOpenDates) ? withdrawal.extraOpenDates : []).filter((d) => d >= today);
+  const [newDate, setNewDate] = React.useState('');
+  const toggleDay = (d) => onChange('allowedDays', days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b));
+  const addDate = (d) => {
+    if (!d || d < today || dates.includes(d)) return;
+    onChange('extraOpenDates', [...dates, d].sort());
+    setNewDate('');
+  };
+  const fmt = (d) => new Date(`${d}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+
+  return (
+    <div className={`${styles.formGroup} ${styles.colSpan2}`}>
+      <label>Withdrawal Days (IST)</label>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} role="group" aria-label="Withdrawal days">
+        {WEEKDAYS.map((name, d) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={days.includes(d)}
+            onClick={() => toggleDay(d)}
+            style={{
+              padding: '8px 14px', borderRadius: 999, fontWeight: 700, cursor: 'pointer',
+              border: `1px solid ${days.includes(d) ? '#0f766e' : '#d6d3cc'}`,
+              background: days.includes(d) ? '#0f766e' : '#fff',
+              color: days.includes(d) ? '#fff' : '#44403c'
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <span className={styles.statHelp}>
+        Members can request withdrawals only on these days{days.length === 0 ? ' — none selected, so only the extra dates below are open' : ''}. Approving or paying requests is never blocked.
+      </span>
+
+      <label style={{ marginTop: 14 }}>Extra Open Dates (for all members)</label>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <input type="date" min={today} value={newDate} onChange={(e) => setNewDate(e.target.value)} style={{ maxWidth: 200 }} aria-label="Extra open date" />
+        <button type="button" className={styles.secondaryBtn || undefined} onClick={() => addDate(newDate)} disabled={!newDate} style={{ padding: '9px 14px', borderRadius: 10, border: '1px solid #d6d3cc', background: '#fff', fontWeight: 700, cursor: 'pointer' }}>Add date</button>
+        {!dates.includes(today) && (
+          <button type="button" onClick={() => addDate(today)} style={{ padding: '9px 14px', borderRadius: 10, border: '1px solid #0f766e', background: '#ecfdf5', color: '#0f766e', fontWeight: 700, cursor: 'pointer' }}>Open today for everyone</button>
+        )}
+      </div>
+      {dates.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          {dates.map((d) => (
+            <span key={d} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 999, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontWeight: 600, fontSize: 13 }}>
+              {d === today ? 'Today · ' : ''}{fmt(d)}
+              <button type="button" onClick={() => onChange('extraOpenDates', dates.filter((x) => x !== d))} aria-label={`Remove ${d}`} style={{ border: 0, background: 'transparent', cursor: 'pointer', color: '#065f46', fontWeight: 800 }}>✕</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <span className={styles.statHelp}>Remember to press Save below. To open withdrawals for a single member, use their member page.</span>
+    </div>
+  );
 };
 
 const AdminSettingsPage = () => {
@@ -1384,6 +1452,11 @@ const AdminSettingsPage = () => {
                       ) * 100}% of the gross amount requested.
                     </span>
                   </div>
+
+                  <WithdrawalWindowFields
+                    withdrawal={settings.compensation.withdrawal}
+                    onChange={(field, value) => handleCompChange('withdrawal', field, value)}
+                  />
 
                   <div className={`${styles.formGroup} ${styles.colSpan2}`}>
                     <label className={styles.checkboxContainer}>
