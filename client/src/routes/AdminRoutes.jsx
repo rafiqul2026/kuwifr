@@ -45,6 +45,7 @@ import AdminFranchiseInventoryPage from '../pages/admin/AdminFranchiseInventoryP
 import AdminFranchiseReportsPage from '../pages/admin/AdminFranchiseReportsPage';
 import AdminSponsorChangePage from '../pages/admin/AdminSponsorChangePage';
 import AdminKycPage from '../pages/admin/AdminKycPage';
+import AdminWalletAdjustPage from '../pages/admin/AdminWalletAdjustPage';
 
 const AdminRoutes = () => {
   return (
@@ -96,6 +97,7 @@ const AdminRoutes = () => {
         <Route path="franchise-reports" element={<AdminFranchiseReportsPage />} />
         <Route path="sponsor-change" element={<AdminSponsorChangePage />} />
         <Route path="kyc" element={<AdminKycPage />} />
+        <Route path="wallet-adjustments" element={<AdminWalletAdjustPage />} />
 
         {/* Catch-all fallback */}
         <Route path="*" element={<Navigate to="dashboard" replace />} />

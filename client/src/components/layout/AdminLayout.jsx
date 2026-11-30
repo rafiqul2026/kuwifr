@@ -56,6 +56,7 @@ const NAV_GROUPS = [
     items: [
       { label: 'Members', path: '/admin/members', icon: FiUsers },
       { label: 'KYC Requests', path: '/admin/kyc', icon: FiUserCheck, badge: 'kyc' },
+      { label: 'Wallet Credit / Debit', path: '/admin/wallet-adjustments', icon: FiCreditCard },
       { label: 'KBP Report', path: '/admin/kbp-report', icon: FiLayers },
       { label: 'Sponsor Change', path: '/admin/sponsor-change', icon: FiShuffle },
       { label: 'Ranks', path: '/admin/ranks', icon: FiAward }

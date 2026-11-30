@@ -184,6 +184,13 @@ const AdminMemberDetailPage = () => {
           >
             🔀 Change sponsor
           </button>
+          <button
+            type="button"
+            className={styles.changeSponsorLink}
+            onClick={() => navigate(`/admin/wallet-adjustments?member=${encodeURIComponent(user.memberId || '')}`)}
+          >
+            💰 Credit / Debit wallet
+          </button>
         </div>
         <div className={styles.statusControl}>
           <label>Change Status</label>

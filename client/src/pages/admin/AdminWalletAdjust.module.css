@@ -1,0 +1,129 @@
+/* Admin → Wallet Credit / Debit */
+.page {
+  --ink: #1c2a2a;
+  --muted: #6b7471;
+  --line: #e6e3dc;
+  --teal: #0f766e;
+  --teal-soft: #ecfdf8;
+  --green: #15803d;
+  --green-soft: #ecfdf3;
+  --red: #b91c1c;
+  --red-soft: #fef2f2;
+  padding: 24px 28px 48px;
+  max-width: 1280px;
+  margin: 0 auto;
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.page *, .page *::before, .page *::after { box-sizing: border-box; }
+
+.header { margin-bottom: 20px; }
+.eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--teal); }
+.title { margin: 6px 0 6px; font-size: 26px; font-weight: 800; }
+.subtitle { margin: 0; font-size: 14px; color: var(--muted); max-width: 720px; line-height: 1.5; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; min-width: 0; }
+.cardTitle { margin: 0 0 14px; font-size: 16px; font-weight: 800; }
+
+.findRow { display: flex; gap: 8px; }
+.input {
+  flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid #d9d6cf; background: #fff; font: inherit; font-size: 14px; color: var(--ink);
+}
+.input:focus, .textarea:focus, .amountInput:focus { outline: 2px solid rgba(15, 118, 110, 0.25); border-color: var(--teal); }
+
+.btnDark, .btnCredit, .btnDebit, .btnGhost {
+  height: 42px; padding: 0 18px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700;
+  cursor: pointer; border: 1px solid transparent; white-space: nowrap;
+}
+.btnDark { background: var(--ink); color: #fff; }
+.btnCredit { background: var(--green); color: #fff; width: 100%; margin-top: 14px; }
+.btnDebit { background: var(--red); color: #fff; width: 100%; margin-top: 14px; }
+.btnGhost { background: #fff; border-color: #d9d6cf; color: var(--ink); }
+.btnDark:disabled, .btnCredit:disabled, .btnDebit:disabled, .btnGhost:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.error { margin: 8px 0 0; color: var(--red); font-size: 13px; }
+.muted { margin: 14px 0 0; color: var(--muted); font-size: 13.5px; }
+
+.memberBox { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: #f7f6f2; border: 1px solid var(--line); }
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--teal-soft); color: var(--teal); font-weight: 800; flex-shrink: 0; }
+.memberInfo { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.memberInfo strong { font-size: 15px; }
+.memberInfo span { font-size: 12.5px; color: var(--muted); }
+.link { font-size: 13px; font-weight: 700; color: var(--teal); text-decoration: none; white-space: nowrap; }
+
+.typeToggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.typeBtn { height: 44px; border-radius: 10px; border: 1px solid #d9d6cf; background: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--muted); }
+.typeCredit { background: var(--green-soft); border-color: #86efac; color: var(--green); }
+.typeDebit { background: var(--red-soft); border-color: #fca5a5; color: var(--red); }
+
+.walletGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.walletOpt { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid #d9d6cf; background: #fff; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.walletOptActive { border-color: var(--teal); background: var(--teal-soft); box-shadow: 0 0 0 1px var(--teal) inset; }
+.walletName { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; color: var(--muted); }
+.walletBal { font-size: 17px; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+.walletHint { font-size: 11px; color: var(--muted); }
+
+.label { display: block; margin: 16px 0 6px; font-size: 13px; font-weight: 700; }
+.label small { font-weight: 500; color: var(--muted); }
+.amountWrap { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 14px; border: 1px solid #d9d6cf; border-radius: 12px; font-size: 20px; font-weight: 800; }
+.amountInput { flex: 1; min-width: 0; border: 0; outline: none; font: inherit; font-size: 22px; font-weight: 800; color: var(--ink); background: transparent; }
+.textarea { width: 100%; min-height: 72px; padding: 10px 12px; border-radius: 10px; border: 1px solid #d9d6cf; font: inherit; font-size: 14px; resize: vertical; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: #faf9f6; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink); }
+.chip:hover { border-color: var(--teal); color: var(--teal); }
+.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 13px; line-height: 1.45; color: var(--ink); cursor: pointer; }
+.check input { margin-top: 3px; }
+
+.preview { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--green-soft); border: 1px solid #bbf7d0; font-size: 13.5px; }
+.previewDebit { background: var(--red-soft); border-color: #fecaca; }
+
+.confirmBox { margin-top: 14px; padding: 14px; border-radius: 12px; border: 1px solid #fde68a; background: #fffbeb; }
+.confirmBox p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+.confirmActions { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.confirmActions .btnCredit, .confirmActions .btnDebit { margin-top: 0; }
+
+.histHead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.totals { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; }
+.totCredit { color: var(--green); background: var(--green-soft); padding: 4px 10px; border-radius: 999px; }
+.totDebit { color: var(--red); background: var(--red-soft); padding: 4px 10px; border-radius: 999px; }
+.histFilters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.histFilters .input { flex: 1 1 180px; }
+.seg { display: inline-flex; border: 1px solid #d9d6cf; border-radius: 10px; overflow: hidden; height: 42px; }
+.segBtn { padding: 0 14px; border: 0; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.segBtn + .segBtn { border-left: 1px solid #d9d6cf; }
+.segActive { background: var(--ink); color: #fff; }
+
+.histList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.histItem { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.histAmt { font-size: 15px; font-weight: 800; white-space: nowrap; min-width: 92px; }
+.amtCredit { color: var(--green); }
+.amtDebit { color: var(--red); }
+.histBody { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; }
+.histBody strong { font-size: 13.5px; }
+.histBody span { color: var(--muted); overflow-wrap: anywhere; }
+.histReason { color: var(--ink) !important; }
+.histMeta { font-size: 11.5px; }
+.empty { margin: 0; padding: 28px 12px; text-align: center; color: var(--muted); border: 1px dashed #dad7d0; border-radius: 12px; font-size: 13.5px; }
+.skeleton { height: 160px; border-radius: 12px; background: linear-gradient(90deg, #f3f2ee, #ebe9e3, #f3f2ee); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+
+@media (max-width: 1024px) {
+  .layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .page { padding: 16px 14px 40px; }
+  .title { font-size: 21px; }
+  .subtitle { font-size: 13px; }
+  .card { padding: 14px; border-radius: 14px; }
+  .walletGrid { grid-template-columns: 1fr; }
+  .walletOpt { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+  .walletHint { width: 100%; }
+  .memberBox { flex-wrap: wrap; }
+  .typeBtn { font-size: 13px; }
+  .histItem { flex-direction: column; gap: 4px; }
+  .histAmt { min-width: 0; }
+  .confirmActions { grid-template-columns: 1fr; }
+}

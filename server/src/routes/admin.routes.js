@@ -608,7 +608,17 @@ router.post('/kyc/bulk-verify', adminController.bulkVerifyKYC);
 router.put('/kyc/:id', adminController.reviewKYC);
 router.delete('/kyc/:id', adminController.deleteRejectedKYC);
 
-router.post('/wallet/adjust', adminController.adjustWallet);
+// Admin wallet credit / debit (atomic, audit-logged, member notified).
+// The legacy /wallet/adjust endpoint now goes through the same safe handler
+// (it used to write balances with no transaction record or audit log).
+const adminWalletController = require('../controllers/adminWallet.controller');
+router.post('/wallet/adjust', (req, res, next) => {
+  req.body = { wallet: 'INCOME', reason: req.body?.reason || 'Admin wallet adjustment', ...req.body };
+  return adminWalletController.createAdjustment(req, res, next);
+});
+router.get('/wallet-adjustments/member', adminWalletController.lookupMember);
+router.get('/wallet-adjustments', adminWalletController.listAdjustments);
+router.post('/wallet-adjustments', adminWalletController.createAdjustment);
 
 router.get('/orders', orderController.getAllOrders);
 router.put('/orders/:id/status', orderController.updateOrderStatus);
