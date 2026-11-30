@@ -6,6 +6,38 @@ import styles from './AdminWithdrawalsPage.module.css';
 
 const STATUS_FILTERS = ['ALL', 'PENDING', 'APPROVED', 'PROCESSED', 'REJECTED'];
 
+/** Small copy-to-clipboard button for bank details (works on http too). */
+const CopyButton = ({ value, label }) => {
+  const [copied, setCopied] = useState(false);
+  const copy = async (e) => {
+    e.stopPropagation();
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      window.prompt(`Copy the ${label}:`, value);
+    }
+  };
+  return (
+    <button type="button" className={`${styles.copyBtn} ${copied ? styles.copyBtnDone : ''}`} onClick={copy} title={`Copy ${label}`} aria-label={`Copy ${label} ${value}`}>
+      {copied ? '✓ Copied' : 'Copy'}
+    </button>
+  );
+};
+
 const AdminWithdrawalsPage = () => {
   const [withdrawals, setWithdrawals] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -298,7 +330,9 @@ const AdminWithdrawalsPage = () => {
                 const b = w.bankDetails || {};
                 const holder = w.accountHolderName || b.accountName || b.accountHolder || w.memberName || w.userId?.fullName || 'Member';
                 const memberId = w.memberId ? `ID: ${w.memberId}` : w.userId?.memberId ? `ID: ${w.userId.memberId}` : 'Direct';
-                const accNumber = w.accountNumber || b.accountNumber || 'A/C Verified';
+                const accNumber = w.accountNumber || b.accountNumber || '';
+                const ifsc = String(w.ifscCode || b.ifscCode || '').toUpperCase();
+                const upi = w.upiId || b.upiId || '';
                 const bankTitle = w.bankName || b.bankName || 'IMPS';
 
                 const gross = Number(w.grossAmount || w.amount || 0);
@@ -321,9 +355,24 @@ const AdminWithdrawalsPage = () => {
                       <div className={styles.beneficiaryMeta}>
                         <span className={styles.holderName}>{holder}</span>
                         <span className={styles.memberSub}>{memberId}</span>
-                        <span className={styles.bankDetailSnippet}>
-                          {bankTitle} • {accNumber}
+                        <span className={styles.bankDetailSnippet}>{bankTitle}</span>
+                        <span className={styles.copyRow}>
+                          <span className={styles.copyLabel}>A/C</span>
+                          <code className={styles.copyValue}>{accNumber || '—'}</code>
+                          {accNumber && <CopyButton value={accNumber} label="account number" />}
                         </span>
+                        <span className={styles.copyRow}>
+                          <span className={styles.copyLabel}>IFSC</span>
+                          <code className={styles.copyValue}>{ifsc || '—'}</code>
+                          {ifsc && <CopyButton value={ifsc} label="IFSC code" />}
+                        </span>
+                        {upi && (
+                          <span className={styles.copyRow}>
+                            <span className={styles.copyLabel}>UPI</span>
+                            <code className={styles.copyValue}>{upi}</code>
+                            <CopyButton value={upi} label="UPI ID" />
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -435,6 +484,28 @@ const AdminWithdrawalsPage = () => {
                 <p className={styles.modalSub}>
                   Beneficiary: {selectedPayout.accountHolderName || selectedPayout.bankDetails?.accountName || selectedPayout.memberName} | Net: ₹{Number(selectedPayout.netAmount || 0).toLocaleString('en-IN')}
                 </p>
+                {(() => {
+                  const bd = selectedPayout.bankDetails || {};
+                  const acc = selectedPayout.accountNumber || bd.accountNumber || '';
+                  const code = String(selectedPayout.ifscCode || bd.ifscCode || '').toUpperCase();
+                  const bank = selectedPayout.bankName || bd.bankName || '';
+                  if (!acc && !code) return null;
+                  return (
+                    <div className={styles.modalBank}>
+                      {bank && <span className={styles.bankDetailSnippet}>{bank}</span>}
+                      <span className={styles.copyRow}>
+                        <span className={styles.copyLabel}>A/C</span>
+                        <code className={styles.copyValue}>{acc || '—'}</code>
+                        {acc && <CopyButton value={acc} label="account number" />}
+                      </span>
+                      <span className={styles.copyRow}>
+                        <span className={styles.copyLabel}>IFSC</span>
+                        <code className={styles.copyValue}>{code || '—'}</code>
+                        {code && <CopyButton value={code} label="IFSC code" />}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
               <button
                 className={styles.closeModalBtn}

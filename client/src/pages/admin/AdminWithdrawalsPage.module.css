@@ -661,3 +661,44 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+/* Bank details with copy buttons (A/C, IFSC, UPI) */
+.copyRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.copyLabel {
+  min-width: 30px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #737373;
+}
+.copyValue {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c2a2a;
+  background: #f4f3ef;
+  border: 1px solid #e6e3dc;
+  border-radius: 6px;
+  padding: 1px 6px;
+  user-select: all;
+}
+.copyBtn {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid #99d6cf;
+  background: #ecfdf8;
+  color: #0f766e;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.5;
+}
+.copyBtn:hover { background: #d5f5ec; }
+.copyBtnDone { background: #0f766e; color: #fff; border-color: #0f766e; }
+.modalBank { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #faf9f6; border: 1px solid #e6e3dc; }
