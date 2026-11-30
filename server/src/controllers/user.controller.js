@@ -509,7 +509,9 @@ const getDashboardStats = async (req, res, next) => {
         todayIncome,
         weeklyIncome,
         totalIncome: wallet?.totalIncome || 0,
-        totalWithdrawal: wallet?.totalWithdrawn || 0,
+        // From the withdrawal records themselves (rejected/cancelled excluded);
+        // also repairs the stored counter if the old reject code left it high.
+        totalWithdrawal: await require('./withdrawal.controller').syncTotalWithdrawn(userId).catch(() => wallet?.totalWithdrawn || 0),
         todayAddMembers,
         weeklyAddMembers,
         monthlyAddMembers,

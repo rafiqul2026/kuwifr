@@ -118,8 +118,8 @@ const AdminWithdrawalsPage = () => {
     try {
       let res;
       if (modalAction === 'APPROVE') {
-        res = await api.put(`/api/withdrawals/admin/${id}/approve`, { notes: actionNotes || 'Approved by admin' })
-          .catch(() => api.put(`/api/admin/withdrawals/${id}/approve`, { notes: actionNotes || 'Approved by admin' }));
+        // One request only — no silent retry, so an action is never sent twice.
+        res = await api.put(`/api/withdrawals/admin/${id}/approve`, { notes: actionNotes || 'Approved by admin' });
         showNotification('Withdrawal approved successfully!', 'success');
       } else if (modalAction === 'REJECT') {
         if (!actionInput.trim()) {
@@ -127,8 +127,7 @@ const AdminWithdrawalsPage = () => {
           setIsProcessing(false);
           return;
         }
-        res = await api.put(`/api/withdrawals/admin/${id}/reject`, { reason: actionInput.trim() })
-          .catch(() => api.put(`/api/admin/withdrawals/${id}/reject`, { reason: actionInput.trim() }));
+        res = await api.put(`/api/withdrawals/admin/${id}/reject`, { reason: actionInput.trim() });
         showNotification('Withdrawal rejected and amount refunded to wallet', 'success');
       } else if (modalAction === 'PROCESS') {
         if (!actionInput.trim()) {
@@ -139,10 +138,7 @@ const AdminWithdrawalsPage = () => {
         res = await api.put(`/api/withdrawals/admin/${id}/process`, {
           utrNumber: actionInput.trim(),
           paymentMethod: 'IMPS_BANK_TRANSFER'
-        }).catch(() => api.put(`/api/admin/withdrawals/${id}/process`, {
-          utrNumber: actionInput.trim(),
-          paymentMethod: 'IMPS_BANK_TRANSFER'
-        }));
+        });
         showNotification('Payout confirmed and marked as PROCESSED', 'success');
       }
 
@@ -151,6 +147,8 @@ const AdminWithdrawalsPage = () => {
     } catch (err) {
       const msg = err.response?.data?.message || 'Operation failed. Please retry.';
       showNotification(msg, 'error');
+      // e.g. "already rejected" — refresh so the list shows the real status.
+      if (err.response?.status === 409) { closeActionModal(); fetchWithdrawals(); }
     } finally {
       setIsProcessing(false);
     }

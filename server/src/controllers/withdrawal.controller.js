@@ -4,6 +4,67 @@ const Wallet = require('../models/Wallet');
 const User = require('../models/User');
 const SettingsService = require('../services/settings.service');
 
+// ---------------------------------------------------------------------------
+// Money movement for withdrawals. Every balance change is a single atomic
+// update with a WalletTransaction row, and every status change is a
+// conditional update (only from the allowed previous status), so a double
+// click, a retry or two admins acting at once can never refund or pay twice.
+// wallet.totalWithdrawn = gross amount of every withdrawal that is not
+// REJECTED or CANCELLED.
+// ---------------------------------------------------------------------------
+const grossOf = (w) => Number(w.grossAmount || w.amount || 0);
+
+const refundWithdrawal = async (withdrawal, why) => {
+  const amount = grossOf(withdrawal);
+  const userId = withdrawal.userId || withdrawal.user;
+  if (!userId || amount <= 0) return null;
+  const { transaction } = await Wallet.atomicAdjustBalance(userId, {
+    balanceField: 'incomeBalance',
+    delta: amount,
+    extraIncrements: { totalWithdrawn: -amount },
+    transactionData: {
+      walletType: 'INCOME',
+      type: 'CREDIT',
+      source: 'WITHDRAWAL',
+      reference: withdrawal._id,
+      description: `Refund of withdrawal request (${why})`,
+      metadata: { withdrawalId: String(withdrawal._id), refund: true, reason: why }
+    }
+  });
+  await User.updateOne({ _id: userId, walletBalance: { $type: 'number' } }, { $inc: { walletBalance: amount } });
+  return transaction;
+};
+
+/** Moves a withdrawal from one of `from` to a new status atomically; null if it was no longer allowed. */
+const transition = (id, from, set, extraFilter = {}) => Withdrawal.findOneAndUpdate(
+  { _id: id, status: { $in: from }, ...extraFilter },
+  { $set: set },
+  { new: true }
+);
+
+const statusError = async (res, id, action) => {
+  const current = await Withdrawal.findById(id).select('status').lean();
+  if (!current) return res.status(404).json({ success: false, message: 'Withdrawal record not found' });
+  return res.status(409).json({ success: false, message: `This withdrawal is already ${String(current.status).toLowerCase()}, so it can't be ${action}.` });
+};
+
+/**
+ * Keeps wallet.totalWithdrawn equal to the gross of all non-rejected,
+ * non-cancelled withdrawals (repairs counters the old reject code left too
+ * high). Returns the correct total.
+ */
+const syncTotalWithdrawn = async (userId) => {
+  const mongoose = require('mongoose');
+  const uid = new mongoose.Types.ObjectId(String(userId));
+  const [agg] = await Withdrawal.aggregate([
+    { $match: { $or: [{ userId: uid }, { user: uid }], status: { $nin: ['REJECTED', 'CANCELLED'] } } },
+    { $group: { _id: null, total: { $sum: { $ifNull: ['$grossAmount', '$amount'] } } } }
+  ]);
+  const total = Math.round((agg?.total || 0) * 100) / 100;
+  await Wallet.updateOne({ userId: uid, totalWithdrawn: { $ne: total } }, { $set: { totalWithdrawn: total } });
+  return total;
+};
+
 const seedWithdrawalsIfEmpty = async () => {
   // Never fabricate a placeholder withdrawal (fake member "Rahul Sharma", fake
   // bank details) on a real deployment — this was previously unconditional,
@@ -235,8 +296,34 @@ const createWithdrawal = async (req, res, next) => {
       upiId: finalUpi
     };
 
-    // 5. Create Withdrawal Document
-    const withdrawal = await Withdrawal.create({
+    // 5. Deduct atomically FIRST (the balance guard is part of the update,
+    // so two requests at once can't both spend the same money), then create
+    // the request; if creating it fails, the deduction is rolled back.
+    let debit;
+    try {
+      debit = await Wallet.atomicAdjustBalance(userId, {
+        balanceField: 'incomeBalance',
+        delta: -requestedAmount,
+        extraIncrements: { totalWithdrawn: requestedAmount },
+        transactionData: {
+          walletType: 'INCOME',
+          type: 'DEBIT',
+          source: 'WITHDRAWAL',
+          description: `Withdrawal request of ₹${requestedAmount.toLocaleString('en-IN')}`,
+          metadata: { grossAmount: requestedAmount }
+        }
+      });
+    } catch (err) {
+      const fresh = await Wallet.findOne({ userId }).select('incomeBalance').lean();
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient balance (₹${Number(fresh?.incomeBalance || 0).toLocaleString('en-IN')}). Requested: ₹${requestedAmount.toLocaleString('en-IN')}`
+      });
+    }
+
+    let withdrawal;
+    try {
+    withdrawal = await Withdrawal.create({
       userId,
       user: userId,
       memberId: user?.memberId || 'MEMBER',
@@ -264,22 +351,23 @@ const createWithdrawal = async (req, res, next) => {
       requestedAt: new Date(),
       createdAt: new Date()
     });
-
-    // 6. Deduct from wallet only after document creation succeeds
-    if (wallet) {
-      if (wallet.incomeBalance !== undefined) {
-        wallet.incomeBalance = Math.max(0, wallet.incomeBalance - requestedAmount);
-      } else if (wallet.balance !== undefined) {
-        wallet.balance = Math.max(0, wallet.balance - requestedAmount);
-      }
-      wallet.totalWithdrawn = Number(wallet.totalWithdrawn || 0) + requestedAmount;
-      await wallet.save();
+    } catch (createErr) {
+      // Return the money so a failed request never costs the member anything.
+      await Wallet.atomicAdjustBalance(userId, {
+        balanceField: 'incomeBalance',
+        delta: requestedAmount,
+        extraIncrements: { totalWithdrawn: -requestedAmount },
+        transactionData: { walletType: 'INCOME', type: 'CREDIT', source: 'WITHDRAWAL', description: 'Withdrawal request failed — amount returned' }
+      });
+      throw createErr;
     }
 
-    if (user && user.walletBalance !== undefined) {
-      user.walletBalance = Math.max(0, user.walletBalance - requestedAmount);
-      await user.save();
-    }
+    // Link the debit to the request it paid for.
+    await require('../models/WalletTransaction').updateOne(
+      { _id: debit.transaction._id },
+      { $set: { reference: withdrawal._id, 'metadata.withdrawalId': String(withdrawal._id) } }
+    );
+    await User.updateOne({ _id: userId, walletBalance: { $gte: requestedAmount } }, { $inc: { walletBalance: -requestedAmount } });
 
     return res.status(201).json({
       success: true,
@@ -355,24 +443,11 @@ const cancelWithdrawal = async (req, res, next) => {
     const { id } = req.params;
     const userId = req.userId || req.user?.id || req.user?._id;
 
-    const withdrawal = await Withdrawal.findOne({
-      _id: id,
-      $or: [{ userId }, { user: userId }],
-      status: 'PENDING'
-    });
-
+    const withdrawal = await transition(id, ['PENDING'], { status: 'CANCELLED', processedAt: new Date() }, { $or: [{ userId }, { user: userId }] });
     if (!withdrawal) {
-      return res.status(400).json({ success: false, message: 'Withdrawal cannot be cancelled' });
+      return res.status(400).json({ success: false, message: 'Only a pending withdrawal can be cancelled.' });
     }
-
-    withdrawal.status = 'CANCELLED';
-    await withdrawal.save();
-
-    const wallet = await Wallet.findOne({ userId });
-    if (wallet) {
-      wallet.incomeBalance = (wallet.incomeBalance || 0) + Number(withdrawal.grossAmount || withdrawal.amount || 0);
-      await wallet.save();
-    }
+    await refundWithdrawal(withdrawal, 'cancelled by member');
 
     res.json({ success: true, message: 'Withdrawal cancelled and refunded successfully' });
   } catch (error) {
@@ -576,17 +651,12 @@ const getPendingWithdrawals = async (req, res, next) => {
 const approveWithdrawal = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { notes } = req.body;
+    const { notes } = req.body || {};
 
-    let withdrawal = await Withdrawal.findById(id);
-    if (!withdrawal) {
-      return res.status(404).json({ success: false, message: 'Withdrawal record not found' });
-    }
-
-    withdrawal.status = 'APPROVED';
-    if (notes) withdrawal.notes = notes;
-    withdrawal.processedAt = new Date();
-    await withdrawal.save();
+    const set = { status: 'APPROVED', processedAt: new Date() };
+    if (notes) set.notes = notes;
+    const withdrawal = await transition(id, ['PENDING'], set);
+    if (!withdrawal) return statusError(res, id, 'approved');
 
     res.json({
       success: true,
@@ -605,32 +675,18 @@ const approveWithdrawal = async (req, res, next) => {
 const rejectWithdrawal = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { reason } = req.body;
+    const reason = String(req.body?.reason || '').trim();
 
     if (!reason) {
       return res.status(400).json({ success: false, message: 'Rejection reason is required' });
     }
 
-    let withdrawal = await Withdrawal.findById(id);
-    if (!withdrawal) {
-      return res.status(404).json({ success: false, message: 'Withdrawal record not found' });
-    }
+    // Only a request that hasn't been paid can be rejected, and only once —
+    // the status change itself is the guard against a double refund.
+    const withdrawal = await transition(id, ['PENDING', 'APPROVED'], { status: 'REJECTED', rejectionReason: reason, processedAt: new Date() });
+    if (!withdrawal) return statusError(res, id, 'rejected');
 
-    withdrawal.status = 'REJECTED';
-    withdrawal.rejectionReason = reason;
-    withdrawal.processedAt = new Date();
-
-    const memberUserId = withdrawal.userId || withdrawal.user;
-    if (memberUserId) {
-      const wallet = await Wallet.findOne({ userId: memberUserId });
-      if (wallet) {
-        const refundAmt = Number(withdrawal.grossAmount || withdrawal.amount || 0);
-        wallet.incomeBalance = (wallet.incomeBalance || 0) + refundAmt;
-        await wallet.save();
-      }
-    }
-
-    await withdrawal.save();
+    await refundWithdrawal(withdrawal, `rejected: ${reason}`);
 
     res.json({
       success: true,
@@ -649,20 +705,14 @@ const rejectWithdrawal = async (req, res, next) => {
 const processWithdrawal = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { transactionId, utrNumber, paymentMethod } = req.body;
+    const { transactionId, utrNumber, paymentMethod } = req.body || {};
 
-    let withdrawal = await Withdrawal.findById(id);
-    if (!withdrawal) {
-      return res.status(404).json({ success: false, message: 'Withdrawal record not found' });
-    }
-
-    withdrawal.status = 'PROCESSED';
-    if (utrNumber) withdrawal.utrNumber = utrNumber;
-    if (transactionId) withdrawal.transactionId = transactionId;
-    if (paymentMethod) withdrawal.paymentMethod = paymentMethod;
-    withdrawal.processedAt = new Date();
-
-    await withdrawal.save();
+    const set = { status: 'PROCESSED', processedAt: new Date() };
+    if (utrNumber) set.utrNumber = utrNumber;
+    if (transactionId) set.transactionId = transactionId;
+    if (paymentMethod) set.paymentMethod = paymentMethod;
+    const withdrawal = await transition(id, ['PENDING', 'APPROVED', 'PROCESSING'], set);
+    if (!withdrawal) return statusError(res, id, 'marked as paid');
 
     res.json({
       success: true,
@@ -761,6 +811,7 @@ const getWithdrawalStats = async (req, res, next) => {
 };
 
 module.exports = {
+  syncTotalWithdrawn,
   createWithdrawal,
   getWithdrawalWindowStatus,
   getMyWithdrawals,
