@@ -779,17 +779,26 @@ const refundTDS = async (req, res, next) => {
  */
 const getWithdrawalStats = async (req, res, next) => {
   try {
-    const all = await Withdrawal.find().lean();
+    const all = await Withdrawal.find()
+      .select('status grossAmount amount tdsAmount adminCharge netAmount')
+      .lean();
 
-    const pending = all.filter((w) => (w.status || '').toUpperCase() === 'PENDING');
-    const approved = all.filter((w) => (w.status || '').toUpperCase() === 'APPROVED');
-    const processed = all.filter((w) => (w.status || '').toUpperCase() === 'PROCESSED');
-    const rejected = all.filter((w) => (w.status || '').toUpperCase() === 'REJECTED');
+    const statusOf = (w) => (w.status || '').toUpperCase();
+    const pending = all.filter((w) => statusOf(w) === 'PENDING');
+    const approved = all.filter((w) => statusOf(w) === 'APPROVED');
+    const processed = all.filter((w) => statusOf(w) === 'PROCESSED');
+    const rejected = all.filter((w) => statusOf(w) === 'REJECTED');
 
-    const totalGross = all.reduce((sum, w) => sum + Number(w.grossAmount || w.amount || 0), 0);
-    const totalTds = all.reduce((sum, w) => sum + Number(w.tdsAmount || Math.round((w.grossAmount || w.amount || 0) * 0.05)), 0);
-    const totalAdminCharge = all.reduce((sum, w) => sum + Number(w.adminCharge || Math.round((w.grossAmount || w.amount || 0) * 0.05)), 0);
-    const totalNetDisbursed = processed.reduce((sum, w) => sum + Number(w.netAmount || (Number(w.grossAmount || w.amount || 0) * 0.9)), 0);
+    // Rejected / cancelled / failed claims were refunded (or never paid), so
+    // they are not part of the payout volume or its TDS and admin charges.
+    // Same rule as wallet.totalWithdrawn.
+    const NOT_PAYABLE = ['REJECTED', 'CANCELLED', 'FAILED'];
+    const payable = all.filter((w) => !NOT_PAYABLE.includes(statusOf(w)));
+
+    const totalGross = payable.reduce((sum, w) => sum + grossOf(w), 0);
+    const totalTds = payable.reduce((sum, w) => sum + Number(w.tdsAmount || Math.round(grossOf(w) * 0.05)), 0);
+    const totalAdminCharge = payable.reduce((sum, w) => sum + Number(w.adminCharge || Math.round(grossOf(w) * 0.05)), 0);
+    const totalNetDisbursed = processed.reduce((sum, w) => sum + Number(w.netAmount || grossOf(w) * 0.9), 0);
 
     res.json({
       success: true,
@@ -799,6 +808,8 @@ const getWithdrawalStats = async (req, res, next) => {
         processedCount: processed.length,
         rejectedCount: rejected.length,
         totalCount: all.length,
+        payableCount: payable.length,
+        excludedCount: all.length - payable.length,
         totalGross,
         totalTds,
         totalAdminCharge,

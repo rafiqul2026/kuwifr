@@ -329,7 +329,10 @@ class WithdrawalService {
       pending: pending,
       todayProcessed: todayWithdrawals,
       totalWithdrawals: stats.reduce((sum, s) => sum + s.count, 0),
-      totalAmount: stats.reduce((sum, s) => sum + s.totalAmount, 0)
+      // Rejected / cancelled / failed claims are not payout volume.
+      totalAmount: stats
+        .filter((s) => !['REJECTED', 'CANCELLED', 'FAILED'].includes(s._id))
+        .reduce((sum, s) => sum + (s.totalAmount || 0), 0)
     };
   }
 

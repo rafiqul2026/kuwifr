@@ -235,7 +235,10 @@ const AdminWithdrawalsPage = () => {
           <strong className={styles.statValue}>
             ₹{(stats.totalGross || 0).toLocaleString('en-IN')}
           </strong>
-          <span className={styles.statHelp}>{stats.totalCount || 0} total claims</span>
+          <span className={styles.statHelp}>
+            {stats.payableCount ?? stats.totalCount ?? 0} claims
+            {stats.excludedCount > 0 ? ` · ${stats.excludedCount} rejected/cancelled excluded` : ''}
+          </span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Statutory TDS</span>
