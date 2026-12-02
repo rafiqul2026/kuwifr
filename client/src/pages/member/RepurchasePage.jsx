@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../hooks/useNotification';
 import { takeRepurchasePrefill } from '../../utils/repurchasePrefill';
 import styles from './RepurchasePage.module.css';
+import { formatWeight } from '../../utils/productWeight';
 // Reuses the exact same manual-UPI QR / UTR / screenshot checkout modal
 // already proven for Buy Package (PackagesPage.jsx) — same look, same
 // verification flow, just fed from this page's cart instead of a package.
@@ -603,6 +604,9 @@ const RepurchasePage = () => {
                     <h3 className={styles.prodTitle} title={prod.name}>
                       {prod.name}
                     </h3>
+                    {formatWeight(prod.weight, prod.weightUnit) && (
+                      <span className={styles.prodWeight}>{formatWeight(prod.weight, prod.weightUnit)}</span>
+                    )}
 
                     <div className={styles.pricingRow}>
                       <div className={styles.priceLeft}>

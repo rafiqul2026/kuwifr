@@ -25,7 +25,9 @@ const normalizeProduct = (p) => ({
   // Admin-managed stock: null = not tracked (always available).
   stock: typeof p.stock === 'number' ? p.stock : null,
   inStock: p.isActive !== false && !(typeof p.stock === 'number' && p.stock <= 0),
-  tag: p.tag || ''
+  tag: p.tag || '',
+  weight: typeof p.weight === 'number' && p.weight > 0 ? p.weight : null,
+  weightUnit: p.weightUnit || 'g'
 });
 
 export const ShopProvider = ({ children }) => {

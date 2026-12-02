@@ -5,6 +5,7 @@ import './ProductShowcase.css';
 import { useShop } from '../../context/ShopContext';
 import ProductModal from './ProductModal';
 import { cdnImage, cdnSrcSet } from '../../utils/imageUrl';
+import { formatWeight } from '../../utils/productWeight';
 
 // `showHeader` defaults to true (ShopPage, where this is the page's own
 // primary heading). HomePage passes false: it already renders its own
@@ -153,6 +154,9 @@ const ProductShowcase = ({ showHeader = true, limit, showTrackOrder = true }) =>
                           {product.name}
                         </Link>
                       </h3>
+                      {formatWeight(product.weight, product.weightUnit) && (
+                        <span className="kuwifr-card-weight">{formatWeight(product.weight, product.weightUnit)}</span>
+                      )}
                       {product.description && <p className="kuwifr-card-desc">{product.description}</p>}
 
                       <div className="kuwifr-price-row">

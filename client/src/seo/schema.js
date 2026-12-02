@@ -111,6 +111,11 @@ export const buildProductSchema = (product, path) => {
   if (images.length > 0) schema.image = images;
   if (product.category) schema.category = product.category;
 
+  const UNIT_CODES = { g: 'GRM', kg: 'KGM', ml: 'MLT', l: 'LTR' };
+  if (typeof product.weight === 'number' && product.weight > 0 && UNIT_CODES[product.weightUnit || 'g']) {
+    schema.weight = { '@type': 'QuantitativeValue', value: product.weight, unitCode: UNIT_CODES[product.weightUnit || 'g'] };
+  }
+
   const price = product.ksp ?? product.price;
   if (price !== undefined && price !== null) {
     schema.offers = {

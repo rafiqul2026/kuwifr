@@ -263,3 +263,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+.weight {
+  margin: -4px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #525252;
+}

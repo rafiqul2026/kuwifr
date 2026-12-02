@@ -60,6 +60,21 @@ const repurchaseProductSchema = new mongoose.Schema(
       type: Number,
       required: true
     },
+    // Optional net weight / volume shown on the storefront (e.g. 500 g, 1 L).
+    // `null` = not set — existing products are unaffected.
+    weight: {
+      type: Number,
+      default: null,
+      validate: {
+        validator: (v) => v === null || (Number.isFinite(v) && v > 0 && v <= 100000),
+        message: 'Weight must be greater than 0 and at most 100,000'
+      }
+    },
+    weightUnit: {
+      type: String,
+      enum: ['g', 'kg', 'ml', 'l'],
+      default: 'g'
+    },
     // Up to 4 original product photos, admin-uploaded via Cloudinary — see
     // repurchase.controller.js's createRepurchaseProduct/updateRepurchaseProduct.
     images: [

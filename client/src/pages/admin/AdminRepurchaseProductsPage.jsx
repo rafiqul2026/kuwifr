@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './AdminRepurchaseProductsPage.module.css';
+import { WEIGHT_UNITS, formatWeight } from '../../utils/productWeight';
 
 const MAX_IMAGES = 4;
 
@@ -16,6 +17,8 @@ const INITIAL_FORM = {
   ksp: '',
   kbp: '',
   sortOrder: '0',
+  weight: '',
+  weightUnit: 'g',
   isActive: true,
   // Stock: off = not tracked (unlimited). stockBase = stock when the form
   // opened, so the server applies the edit as a +/- adjustment.
@@ -123,6 +126,8 @@ const AdminRepurchaseProductsPage = () => {
       ksp: String(product.ksp ?? ''),
       kbp: String(product.kbp ?? ''),
       sortOrder: String(product.sortOrder ?? 0),
+      weight: typeof product.weight === 'number' && product.weight > 0 ? String(product.weight) : '',
+      weightUnit: product.weightUnit || 'g',
       isActive: product.isActive !== false,
       trackStock: typeof product.stock === 'number',
       stock: String(typeof product.stock === 'number' ? product.stock : 0),
@@ -193,6 +198,9 @@ const AdminRepurchaseProductsPage = () => {
     fd.append('ksp', formData.ksp);
     fd.append('kbp', formData.kbp);
     fd.append('sortOrder', formData.sortOrder || '0');
+    // '' clears the weight on the server.
+    fd.append('weight', String(formData.weight).trim());
+    fd.append('weightUnit', formData.weightUnit || 'g');
     fd.append('isActive', String(formData.isActive));
     fd.append('trackStock', String(formData.trackStock));
     if (formData.trackStock) {
@@ -218,6 +226,13 @@ const AdminRepurchaseProductsPage = () => {
     if (!formData.mrp || !formData.ksp || !formData.kbp) {
       showNotification('MRP, KSP, and KBP are all required.', 'warning');
       return;
+    }
+    if (String(formData.weight).trim() !== '') {
+      const w = Number(formData.weight);
+      if (!Number.isFinite(w) || w <= 0 || w > 100000) {
+        showNotification('Product weight must be greater than 0 and at most 100,000 (or leave it blank).', 'warning');
+        return;
+      }
     }
     if (formData.trackStock) {
       const qty = Number(formData.stock);
@@ -338,7 +353,10 @@ const AdminRepurchaseProductsPage = () => {
               <div className={styles.cardBody}>
                 <span className={styles.cardCat}>{product.category}</span>
                 <h3 className={styles.cardName} title={product.name}>{product.name}</h3>
-                <span className={styles.cardIdTag}>{product.id}</span>
+                <span className={styles.cardIdTag}>
+                  {product.id}
+                  {formatWeight(product.weight, product.weightUnit) && ` · ${formatWeight(product.weight, product.weightUnit)}`}
+                </span>
                 <div className={styles.priceRow}>
                   <span className={styles.ksp}>₹{Number(product.ksp).toLocaleString('en-IN')}</span>
                   <span className={styles.mrp}>₹{Number(product.mrp).toLocaleString('en-IN')}</span>
@@ -468,6 +486,36 @@ const AdminRepurchaseProductsPage = () => {
                     value={formData.sortOrder}
                     onChange={(e) => setFormData({ ...formData, sortOrder: e.target.value })}
                   />
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label htmlFor="repProdWeight">Product Weight</label>
+                  <div className={styles.weightRow}>
+                    <input
+                      id="repProdWeight"
+                      type="text"
+                      inputMode="decimal"
+                      value={formData.weight}
+                      onChange={(e) => {
+                        // Digits and one decimal point, up to 3 decimals.
+                        const raw = e.target.value.replace(/[^\d.]/g, '');
+                        const [whole, ...rest] = raw.split('.');
+                        const next = rest.length ? `${whole.slice(0, 6)}.${rest.join('').slice(0, 3)}` : whole.slice(0, 6);
+                        setFormData({ ...formData, weight: next });
+                      }}
+                      placeholder="e.g. 500 (optional)"
+                    />
+                    <select
+                      aria-label="Weight unit"
+                      value={formData.weightUnit}
+                      onChange={(e) => setFormData({ ...formData, weightUnit: e.target.value })}
+                    >
+                      {WEIGHT_UNITS.map((u) => (
+                        <option key={u.value} value={u.value}>{u.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className={styles.hint}>Net weight or volume shown to customers. Leave blank if not applicable.</p>
                 </div>
 
                 <div className={styles.formGroup}>

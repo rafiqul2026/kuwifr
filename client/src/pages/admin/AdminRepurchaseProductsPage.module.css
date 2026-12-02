@@ -847,3 +847,20 @@
     transition: none;
   }
 }
+
+/* Product weight: number + unit side by side */
+.weightRow {
+  display: flex;
+  gap: 8px;
+}
+
+.formGroup .weightRow input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.formGroup .weightRow select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 130px;
+}

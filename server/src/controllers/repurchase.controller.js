@@ -493,6 +493,38 @@ const parseStockFields = (body = {}) => {
   return out;
 };
 
+const WEIGHT_UNITS = ['g', 'kg', 'ml', 'l'];
+const MAX_WEIGHT = 100000;
+
+/**
+ * Parses the optional product weight fields:
+ *   weight:     number > 0 (up to 3 decimals), '' = clear, omitted = unchanged
+ *   weightUnit: 'g' | 'kg' | 'ml' | 'l'
+ * Returns { error } or { weight?: number | null, weightUnit?: string }.
+ */
+const parseWeightFields = (body = {}) => {
+  const out = {};
+  if (body.weightUnit !== undefined && body.weightUnit !== '') {
+    const unit = String(body.weightUnit).trim().toLowerCase();
+    if (!WEIGHT_UNITS.includes(unit)) {
+      return { error: 'Weight unit must be g, kg, ml or L.' };
+    }
+    out.weightUnit = unit;
+  }
+  if (body.weight === undefined) return out;
+  const raw = String(body.weight).trim();
+  if (raw === '') {
+    out.weight = null;
+    return out;
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0 || value > MAX_WEIGHT) {
+    return { error: 'Product weight must be a number greater than 0 and at most 100,000.' };
+  }
+  out.weight = Math.round(value * 1000) / 1000;
+  return out;
+};
+
 /**
  * Admin: Create a new Repurchase Store product, with up to 4 original
  * product photos uploaded straight to Cloudinary (multipart `images` field
@@ -520,6 +552,10 @@ const createRepurchaseProduct = async (req, res, next) => {
     if (stockFields.error) {
       return res.status(400).json({ success: false, message: stockFields.error });
     }
+    const weightFields = parseWeightFields(req.body);
+    if (weightFields.error) {
+      return res.status(400).json({ success: false, message: weightFields.error });
+    }
 
     const normalizedId = String(id).trim().toLowerCase();
     const existing = await RepurchaseProduct.findOne({ id: normalizedId });
@@ -544,6 +580,8 @@ const createRepurchaseProduct = async (req, res, next) => {
       isActive: isActive === undefined ? true : isActive === 'true' || isActive === true,
       stock: stockFields.stock && stockFields.stock.track ? stockFields.stock.value : null,
       ...(stockFields.lowStockThreshold !== undefined ? { lowStockThreshold: stockFields.lowStockThreshold } : {}),
+      weight: weightFields.weight ?? null,
+      weightUnit: weightFields.weightUnit || 'g',
       images
     });
 
@@ -573,8 +611,15 @@ const updateRepurchaseProduct = async (req, res, next) => {
       return res.status(400).json({ success: false, message: stockFields.error });
     }
 
+    const weightFields = parseWeightFields(req.body);
+    if (weightFields.error) {
+      return res.status(400).json({ success: false, message: weightFields.error });
+    }
+
     const { name, category, description, tag, mrp, ksp, kbp, sortOrder, isActive, removeImageIds } = req.body;
     if (stockFields.lowStockThreshold !== undefined) product.lowStockThreshold = stockFields.lowStockThreshold;
+    if (weightFields.weight !== undefined) product.weight = weightFields.weight;
+    if (weightFields.weightUnit !== undefined) product.weightUnit = weightFields.weightUnit;
     if (name !== undefined) product.name = name.trim();
     if (category !== undefined) product.category = category.trim();
     if (description !== undefined) product.description = description.trim();
