@@ -75,6 +75,22 @@ const repurchaseProductSchema = new mongoose.Schema(
       enum: ['g', 'kg', 'ml', 'l'],
       default: 'g'
     },
+    // Optional pack quantity — how many units one purchase contains
+    // (e.g. 3 pcs, 60 tablets, 2 bottles). Informational: the product still
+    // has one MRP / KSP / KBP for the whole pack. `null` = not set.
+    packQuantity: {
+      type: Number,
+      default: null,
+      validate: {
+        validator: (v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 10000),
+        message: 'Pack quantity must be a whole number from 1 to 10,000'
+      }
+    },
+    packUnit: {
+      type: String,
+      enum: ['pcs', 'pack', 'bottle', 'jar', 'box', 'packet', 'sachet', 'tablet', 'capsule', 'strip', 'tube', 'can'],
+      default: 'pcs'
+    },
     // Up to 4 original product photos, admin-uploaded via Cloudinary — see
     // repurchase.controller.js's createRepurchaseProduct/updateRepurchaseProduct.
     images: [

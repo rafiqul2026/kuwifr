@@ -495,15 +495,38 @@ const parseStockFields = (body = {}) => {
 
 const WEIGHT_UNITS = ['g', 'kg', 'ml', 'l'];
 const MAX_WEIGHT = 100000;
+const PACK_UNITS = ['pcs', 'pack', 'bottle', 'jar', 'box', 'packet', 'sachet', 'tablet', 'capsule', 'strip', 'tube', 'can'];
+const MAX_PACK_QUANTITY = 10000;
 
 /**
- * Parses the optional product weight fields:
- *   weight:     number > 0 (up to 3 decimals), '' = clear, omitted = unchanged
- *   weightUnit: 'g' | 'kg' | 'ml' | 'l'
- * Returns { error } or { weight?: number | null, weightUnit?: string }.
+ * Parses the optional product size fields:
+ *   weight:       number > 0 (up to 3 decimals), '' = clear, omitted = unchanged
+ *   weightUnit:   'g' | 'kg' | 'ml' | 'l'
+ *   packQuantity: whole number 1..10,000, '' = clear, omitted = unchanged
+ *   packUnit:     one of PACK_UNITS
+ * Returns { error } or { weight?, weightUnit?, packQuantity?, packUnit? }.
  */
 const parseWeightFields = (body = {}) => {
   const out = {};
+  if (body.packUnit !== undefined && body.packUnit !== '') {
+    const unit = String(body.packUnit).trim().toLowerCase();
+    if (!PACK_UNITS.includes(unit)) {
+      return { error: 'Pack quantity unit is not valid.' };
+    }
+    out.packUnit = unit;
+  }
+  if (body.packQuantity !== undefined) {
+    const rawQty = String(body.packQuantity).trim();
+    if (rawQty === '') {
+      out.packQuantity = null;
+    } else {
+      const qty = Number(rawQty);
+      if (!Number.isInteger(qty) || qty < 1 || qty > MAX_PACK_QUANTITY) {
+        return { error: 'Pack quantity must be a whole number from 1 to 10,000.' };
+      }
+      out.packQuantity = qty;
+    }
+  }
   if (body.weightUnit !== undefined && body.weightUnit !== '') {
     const unit = String(body.weightUnit).trim().toLowerCase();
     if (!WEIGHT_UNITS.includes(unit)) {
@@ -582,6 +605,8 @@ const createRepurchaseProduct = async (req, res, next) => {
       ...(stockFields.lowStockThreshold !== undefined ? { lowStockThreshold: stockFields.lowStockThreshold } : {}),
       weight: weightFields.weight ?? null,
       weightUnit: weightFields.weightUnit || 'g',
+      packQuantity: weightFields.packQuantity ?? null,
+      packUnit: weightFields.packUnit || 'pcs',
       images
     });
 
@@ -620,6 +645,8 @@ const updateRepurchaseProduct = async (req, res, next) => {
     if (stockFields.lowStockThreshold !== undefined) product.lowStockThreshold = stockFields.lowStockThreshold;
     if (weightFields.weight !== undefined) product.weight = weightFields.weight;
     if (weightFields.weightUnit !== undefined) product.weightUnit = weightFields.weightUnit;
+    if (weightFields.packQuantity !== undefined) product.packQuantity = weightFields.packQuantity;
+    if (weightFields.packUnit !== undefined) product.packUnit = weightFields.packUnit;
     if (name !== undefined) product.name = name.trim();
     if (category !== undefined) product.category = category.trim();
     if (description !== undefined) product.description = description.trim();

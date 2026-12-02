@@ -7,7 +7,7 @@ import Seo from '../../seo/Seo';
 import Breadcrumbs from '../../seo/Breadcrumbs';
 import { buildProductSchema } from '../../seo/schema';
 import styles from './ProductDetailPage.module.css';
-import { formatWeight } from '../../utils/productWeight';
+import { formatWeight, formatPackQuantity } from '../../utils/productWeight';
 
 /**
  * The real, crawlable, per-product detail page — previously products only
@@ -113,6 +113,9 @@ const ProductDetailPage = () => {
           <h1 className={styles.title}>{product.name}</h1>
           {formatWeight(product.weight, product.weightUnit) && (
             <p className={styles.weight}>Net weight: {formatWeight(product.weight, product.weightUnit)}</p>
+          )}
+          {formatPackQuantity(product.packQuantity, product.packUnit) && (
+            <p className={styles.weight}>Pack quantity: {formatPackQuantity(product.packQuantity, product.packUnit)}</p>
           )}
           {product.description && <p className={styles.description}>{product.description}</p>}
 

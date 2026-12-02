@@ -27,7 +27,9 @@ const normalizeProduct = (p) => ({
   inStock: p.isActive !== false && !(typeof p.stock === 'number' && p.stock <= 0),
   tag: p.tag || '',
   weight: typeof p.weight === 'number' && p.weight > 0 ? p.weight : null,
-  weightUnit: p.weightUnit || 'g'
+  weightUnit: p.weightUnit || 'g',
+  packQuantity: Number.isInteger(p.packQuantity) && p.packQuantity > 0 ? p.packQuantity : null,
+  packUnit: p.packUnit || 'pcs'
 });
 
 export const ShopProvider = ({ children }) => {

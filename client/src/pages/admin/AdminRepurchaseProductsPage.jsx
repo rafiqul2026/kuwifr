@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './AdminRepurchaseProductsPage.module.css';
-import { WEIGHT_UNITS, formatWeight } from '../../utils/productWeight';
+import { WEIGHT_UNITS, PACK_UNITS, formatProductSize } from '../../utils/productWeight';
 
 const MAX_IMAGES = 4;
 
@@ -19,6 +19,8 @@ const INITIAL_FORM = {
   sortOrder: '0',
   weight: '',
   weightUnit: 'g',
+  packQuantity: '',
+  packUnit: 'pcs',
   isActive: true,
   // Stock: off = not tracked (unlimited). stockBase = stock when the form
   // opened, so the server applies the edit as a +/- adjustment.
@@ -128,6 +130,8 @@ const AdminRepurchaseProductsPage = () => {
       sortOrder: String(product.sortOrder ?? 0),
       weight: typeof product.weight === 'number' && product.weight > 0 ? String(product.weight) : '',
       weightUnit: product.weightUnit || 'g',
+      packQuantity: Number.isInteger(product.packQuantity) && product.packQuantity > 0 ? String(product.packQuantity) : '',
+      packUnit: product.packUnit || 'pcs',
       isActive: product.isActive !== false,
       trackStock: typeof product.stock === 'number',
       stock: String(typeof product.stock === 'number' ? product.stock : 0),
@@ -201,6 +205,9 @@ const AdminRepurchaseProductsPage = () => {
     // '' clears the weight on the server.
     fd.append('weight', String(formData.weight).trim());
     fd.append('weightUnit', formData.weightUnit || 'g');
+    // '' clears the pack quantity on the server.
+    fd.append('packQuantity', String(formData.packQuantity).trim());
+    fd.append('packUnit', formData.packUnit || 'pcs');
     fd.append('isActive', String(formData.isActive));
     fd.append('trackStock', String(formData.trackStock));
     if (formData.trackStock) {
@@ -231,6 +238,13 @@ const AdminRepurchaseProductsPage = () => {
       const w = Number(formData.weight);
       if (!Number.isFinite(w) || w <= 0 || w > 100000) {
         showNotification('Product weight must be greater than 0 and at most 100,000 (or leave it blank).', 'warning');
+        return;
+      }
+    }
+    if (String(formData.packQuantity).trim() !== '') {
+      const q = Number(formData.packQuantity);
+      if (!Number.isInteger(q) || q < 1 || q > 10000) {
+        showNotification('Product quantity must be a whole number from 1 to 10,000 (or leave it blank).', 'warning');
         return;
       }
     }
@@ -355,7 +369,7 @@ const AdminRepurchaseProductsPage = () => {
                 <h3 className={styles.cardName} title={product.name}>{product.name}</h3>
                 <span className={styles.cardIdTag}>
                   {product.id}
-                  {formatWeight(product.weight, product.weightUnit) && ` · ${formatWeight(product.weight, product.weightUnit)}`}
+                  {formatProductSize(product) && ` · ${formatProductSize(product)}`}
                 </span>
                 <div className={styles.priceRow}>
                   <span className={styles.ksp}>₹{Number(product.ksp).toLocaleString('en-IN')}</span>
@@ -516,6 +530,34 @@ const AdminRepurchaseProductsPage = () => {
                     </select>
                   </div>
                   <p className={styles.hint}>Net weight or volume shown to customers. Leave blank if not applicable.</p>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label htmlFor="repProdPackQty">Product Quantity (per pack)</label>
+                  <div className={styles.weightRow}>
+                    <input
+                      id="repProdPackQty"
+                      type="text"
+                      inputMode="numeric"
+                      value={formData.packQuantity}
+                      onChange={(e) =>
+                        setFormData({ ...formData, packQuantity: e.target.value.replace(/[^\d]/g, '').replace(/^0+/, '').slice(0, 5) })
+                      }
+                      placeholder="e.g. 3 (optional)"
+                    />
+                    <select
+                      aria-label="Quantity unit"
+                      value={formData.packUnit}
+                      onChange={(e) => setFormData({ ...formData, packUnit: e.target.value })}
+                    >
+                      {PACK_UNITS.map((u) => (
+                        <option key={u.value} value={u.value}>{u.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className={styles.hint}>
+                    Units in one purchase (e.g. 3 pcs, 60 tablets). The MRP, KSP and KBP below are for the whole pack.
+                  </p>
                 </div>
 
                 <div className={styles.formGroup}>
