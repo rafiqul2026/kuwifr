@@ -1396,30 +1396,333 @@
 }
 
 
-/* Product Store (Pre Primary Member) KBP progress */
-.prePrimaryProgress {
-  margin-top: 10px;
-  max-width: 520px;
-}
-
-.prePrimaryTrack {
-  height: 10px;
-  background: rgba(253, 153, 17, 0.2);
-  border-radius: 999px;
+/* ================= PRODUCT STORE HERO (Pre Primary Member) ================= */
+.ppHero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 28px;
+  align-items: stretch;
+  padding: 28px;
+  margin-bottom: 24px;
+  border-radius: 20px;
+  border: 1px solid #d6ecec;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(253, 153, 17, 0.12), transparent 45%),
+    radial-gradient(circle at 0% 100%, rgba(0, 128, 128, 0.1), transparent 50%),
+    #ffffff;
+  box-shadow: 0 10px 30px -18px rgba(0, 80, 80, 0.35);
   overflow: hidden;
 }
 
-.prePrimaryFill {
-  height: 100%;
-  background: linear-gradient(90deg, #fd9911, #16a34a);
-  border-radius: 999px;
-  transition: width 0.4s ease;
+.ppHeroMain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
-.prePrimaryMeta {
-  display: flex;
-  justify-content: space-between;
+.ppBadge {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  margin-top: 6px;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #fff4e5;
+  border: 1px solid #fcd9a8;
+  color: #9a5b0a;
   font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ppBadgeDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fd9911;
+  box-shadow: 0 0 0 3px rgba(253, 153, 17, 0.2);
+}
+
+.ppTitle {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #1c2a2a;
+}
+
+.ppLead {
+  margin: 0;
+  max-width: 620px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #4b5b5b;
+}
+
+.ppLead strong {
+  color: #1c2a2a;
+}
+
+.ppSteps {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ppStep {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid #e5eeee;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.ppStepNum {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: #eef2f2;
+  color: #737373;
+}
+
+.ppStepBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ppStepBody strong {
+  font-size: 13px;
+  color: #1c2a2a;
+}
+
+.ppStepBody small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #737373;
+}
+
+.ppStep_current {
+  border-color: #fcd9a8;
+  background: #fffaf2;
+}
+
+.ppStep_current .ppStepNum {
+  background: #fd9911;
+  color: #ffffff;
+}
+
+.ppStep_done {
+  border-color: #b3dcdc;
+  background: #f0fafa;
+}
+
+.ppStep_done .ppStepNum {
+  background: #008080;
+  color: #ffffff;
+}
+
+.ppNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
+.ppProgressCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 22px 20px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #e5eeee;
+  box-shadow: 0 8px 24px -16px rgba(0, 60, 60, 0.4);
+}
+
+.ppRingWrap {
+  position: relative;
+  width: 148px;
+  height: 148px;
+}
+
+.ppRing {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ppRingTrack {
+  fill: none;
+  stroke: #eef2f2;
+  stroke-width: 12;
+}
+
+.ppRingValue {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.8s ease;
+}
+
+.ppRingCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ppRingCenter strong {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  color: #1c2a2a;
+  letter-spacing: -0.02em;
+}
+
+.ppRingCenter span {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #737373;
+}
+
+.ppToGo {
+  margin: 0;
+  font-size: 13.5px;
+  color: #4b5b5b;
+}
+
+.ppToGo strong {
+  color: #9a5b0a;
+}
+
+.ppPlanChip {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #006666;
+  background: #e6f5f5;
+  border: 1px solid #b3dcdc;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.ppPrimaryBtn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #008080, #006666);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ppPrimaryBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -8px rgba(0, 128, 128, 0.6);
+}
+
+.ppPrimaryBtn:focus-visible,
+.ppSecondaryLink:focus-visible {
+  outline: 3px solid rgba(253, 153, 17, 0.5);
+  outline-offset: 2px;
+}
+
+.ppSecondaryLink {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #008080;
+  text-decoration: none;
+}
+
+.ppSecondaryLink:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 992px) {
+  .ppHero {
+    grid-template-columns: 1fr;
+    padding: 22px;
+  }
+
+  .ppProgressCard {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "ring togo"
+      "ring chip"
+      "btn btn"
+      "link link";
+    text-align: left;
+    align-items: center;
+    justify-items: start;
+    column-gap: 18px;
+  }
+
+  .ppProgressCard { order: -1; }
+  .ppRingWrap { grid-area: ring; width: 120px; height: 120px; }
+  .ppToGo { grid-area: togo; align-self: end; }
+  .ppPlanChip { grid-area: chip; align-self: start; }
+  .ppPrimaryBtn { grid-area: btn; }
+  .ppSecondaryLink { grid-area: link; justify-self: center; }
+}
+
+@media (max-width: 640px) {
+  .ppHero {
+    padding: 18px 16px;
+    gap: 18px;
+    border-radius: 16px;
+  }
+
+  .ppTitle {
+    font-size: 24px;
+  }
+
+  .ppLead {
+    font-size: 14px;
+  }
+
+  .ppSteps {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .ppRingWrap {
+    width: 104px;
+    height: 104px;
+  }
+
+  .ppRingCenter strong {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ppRingValue,
+  .ppPrimaryBtn {
+    transition: none;
+  }
 }

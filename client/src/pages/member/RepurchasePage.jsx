@@ -478,43 +478,101 @@ const RepurchasePage = () => {
     <div className={styles.repurchaseContainer}>
       {/* Header Banner */}
       {isProductStore ? (
-        <header className={styles.pageHeader}>
-          <div className={styles.headerTitleWrap}>
-            <span className={styles.pillBadge}>🛍️ {PRE_PRIMARY_LABEL}</span>
-            <h1 className={styles.pageTitle}>Product Store</h1>
-            <p className={styles.pageSubtitle}>
-              Buy products and collect <strong>KBP</strong>. When your KBP reaches{' '}
-              <strong>{membership?.requiredKBP ? membership.requiredKBP.toLocaleString('en-IN') : 600} KBP</strong>, your
-              {' '}{membership?.entryPackageName || 'Standard Package'} membership activates automatically.
-              No cashback is paid before activation — commissions, level income and cashback start once you are ACTIVE.
-            </p>
-            {membership && membership.requiredKBP > 0 && (
-              <div className={styles.prePrimaryProgress}>
-                <div
-                  className={styles.prePrimaryTrack}
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={membership.requiredKBP}
-                  aria-valuenow={Math.min(membership.totalKBP, membership.requiredKBP)}
-                  aria-label="KBP collected toward Standard Package"
-                >
-                  <div className={styles.prePrimaryFill} style={{ width: `${membership.progressPercent}%` }} />
-                </div>
-                <div className={styles.prePrimaryMeta}>
-                  <span><strong>{membership.totalKBP.toLocaleString('en-IN')}</strong> / {membership.requiredKBP.toLocaleString('en-IN')} KBP</span>
-                  <span>
-                    {membership.remainingKBP > 0
-                      ? `${membership.remainingKBP.toLocaleString('en-IN')} KBP to go`
-                      : 'Requirement met — activating…'}
-                  </span>
-                </div>
+        (() => {
+          const required = membership?.requiredKBP || 600;
+          const collected = membership?.totalKBP || 0;
+          const remaining = Math.max(0, required - collected);
+          const percent = Math.min(100, Math.round((collected / required) * 100));
+          const loadingProgress = !membership;
+          const RING_R = 54;
+          const RING_C = 2 * Math.PI * RING_R;
+          const steps = [
+            { title: 'Shop products', text: 'Every product you buy adds its KBP to your account.', state: collected > 0 ? 'done' : 'current' },
+            { title: `Reach ${required.toLocaleString('en-IN')} KBP`, text: remaining > 0 ? `${remaining.toLocaleString('en-IN')} KBP to go` : 'Requirement met', state: collected >= required ? 'done' : collected > 0 ? 'current' : 'next' },
+            { title: 'ACTIVE MEMBERSHIP', text: 'Commissions, level income and cashback unlock automatically.', state: collected >= required ? 'current' : 'next' }
+          ];
+          const scrollToCatalog = () => {
+            document.getElementById('product-store-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          };
+          return (
+            <section className={styles.ppHero} aria-labelledby="pp-hero-title">
+              <div className={styles.ppHeroMain}>
+                <span className={styles.ppBadge}>
+                  <span className={styles.ppBadgeDot} aria-hidden="true" />
+                  {PRE_PRIMARY_LABEL}
+                </span>
+                <h1 id="pp-hero-title" className={styles.ppTitle}>Product Store</h1>
+                <p className={styles.ppLead}>
+                  Shop genuine KUWIFR products and collect <strong>KBP</strong>. Reach{' '}
+                  <strong>{required.toLocaleString('en-IN')} KBP</strong> and your{' '}
+                  <strong>{membership?.entryPackageName || 'Standard Package'}</strong> membership activates automatically.
+                </p>
+
+                <ol className={styles.ppSteps}>
+                  {steps.map((step, i) => (
+                    <li key={step.title} className={`${styles.ppStep} ${styles[`ppStep_${step.state}`]}`}>
+                      <span className={styles.ppStepNum} aria-hidden="true">{step.state === 'done' ? '✓' : i + 1}</span>
+                      <span className={styles.ppStepBody}>
+                        <strong>{step.title}</strong>
+                        <small>{step.text}</small>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+
+                <p className={styles.ppNote}>
+                  <span aria-hidden="true">ℹ️</span>
+                  Until activation, purchases earn KBP only — no cashback or income is paid.
+                </p>
               </div>
-            )}
-            <p className={styles.pageSubtitle}>
-              Prefer to activate now? <Link to="/member/packages">Buy a package →</Link>
-            </p>
-          </div>
-        </header>
+
+              <aside className={styles.ppProgressCard} aria-label="Your KBP progress">
+                <div className={styles.ppRingWrap}>
+                  <svg className={styles.ppRing} viewBox="0 0 128 128" role="img" aria-label={`${collected} of ${required} KBP collected`}>
+                    <defs>
+                      <linearGradient id="ppRingGradient" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#fd9911" />
+                        <stop offset="100%" stopColor="#008080" />
+                      </linearGradient>
+                    </defs>
+                    <circle cx="64" cy="64" r={RING_R} className={styles.ppRingTrack} />
+                    <circle
+                      cx="64"
+                      cy="64"
+                      r={RING_R}
+                      className={styles.ppRingValue}
+                      stroke="url(#ppRingGradient)"
+                      strokeDasharray={RING_C}
+                      strokeDashoffset={RING_C * (1 - percent / 100)}
+                    />
+                  </svg>
+                  <div className={styles.ppRingCenter}>
+                    <strong>{loadingProgress ? '—' : collected.toLocaleString('en-IN')}</strong>
+                    <span>of {required.toLocaleString('en-IN')} KBP</span>
+                  </div>
+                </div>
+
+                <p className={styles.ppToGo}>
+                  {loadingProgress
+                    ? 'Loading your KBP…'
+                    : remaining > 0
+                      ? <><strong>{remaining.toLocaleString('en-IN')} KBP</strong> to ACTIVE MEMBERSHIP</>
+                      : <strong>Requirement met — activating your membership…</strong>}
+                </p>
+                <span className={styles.ppPlanChip}>
+                  {membership?.entryPackageBadge || 'Entry Plan'} · {membership?.entryPackageName || 'Standard Package'}
+                </span>
+
+                <button type="button" className={styles.ppPrimaryBtn} onClick={scrollToCatalog}>
+                  Start shopping ↓
+                </button>
+                <Link to="/member/packages" className={styles.ppSecondaryLink}>
+                  Or activate now with a package →
+                </Link>
+              </aside>
+            </section>
+          );
+        })()
       ) : (
         <header className={styles.pageHeader}>
           <div className={styles.headerTitleWrap}>
@@ -631,7 +689,7 @@ const RepurchasePage = () => {
 
       {/* ================= TAB 1: PRODUCT STORE ================= */}
       {activeTab === 'store' && (
-        <section className={styles.storeContainer}>
+        <section id="product-store-catalog" className={styles.storeContainer}>
           <div className={styles.storeMain}>
             <div className={styles.filterToolbar}>
               <div className={styles.searchBox}>
