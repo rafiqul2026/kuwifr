@@ -148,6 +148,29 @@ const getDashboardStats = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Member profile not found' });
     }
 
+    // KBP-qualified membership: safety net for a member whose product KBP
+    // already meets the Entry Plan but who was not activated at approval
+    // time (e.g. a transient error). Idempotent; a no-op otherwise.
+    let membership = null;
+    try {
+      const MembershipActivationService = require('../services/membershipActivation.service');
+      const isActiveMember = user.status === 'ACTIVE' && !!user.activePackageId;
+      if (!isActiveMember && user.role === 'MEMBER') {
+        const activation = await MembershipActivationService.activateIfEligible(user._id, { trigger: 'DASHBOARD_CHECK' });
+        if (activation.activated) {
+          user.status = 'ACTIVE';
+          user.currentPackage = activation.packageName;
+        }
+      }
+      membership = await MembershipActivationService.getMembershipProgress({
+        totalKBP: user.totalKBP,
+        status: user.status,
+        activePackageId: user.activePackageId || (user.status === 'ACTIVE' ? true : null)
+      });
+    } catch (membershipErr) {
+      console.error(`Membership progress failed for ${userId}:`, membershipErr.message);
+    }
+
     // My Business page's "Team Turn Over (TTO)" card, downline-only (per
     // business rule, excludes the member's own orders — see
     // SalaryService#getDownlineTurnoverForMonth). Run AFTER the Promise.all
@@ -537,6 +560,10 @@ const getDashboardStats = async (req, res, next) => {
         // 1% Monthly Remuneration payout basis and is untouched by this.
         currentMonthTTO: downlineTTO,
         memberSince: user.createdAt || null,
+        // KBP-qualified membership progress: { active, totalKBP, requiredKBP,
+        // remainingKBP, progressPercent, entryPackageName, entryPackageBadge }.
+        membership,
+        accountStatus: user.status,
         legComparison,
         recentlyJoined,
         membershipHealth,

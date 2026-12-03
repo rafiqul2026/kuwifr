@@ -1,6 +1,7 @@
 // server/src/controllers/repurchase.controller.js
 const mongoose = require('mongoose');
 const RepurchaseService = require('../services/repurchase.service');
+const MembershipActivationService = require('../services/membershipActivation.service');
 const FundService = require('../services/fund.service');
 const User = require('../models/User');
 const Wallet = require('../models/Wallet');
@@ -194,10 +195,17 @@ const approveRepurchasePurchase = async (req, res, next) => {
 
     const SettingsService = require('../services/settings.service');
     const { selfRate } = await SettingsService.getRepurchase();
-    const selfCashback = Math.round(purchase.totalKBP * selfRate * 100) / 100;
+    // Membership rule: only ACTIVE members (with a package) earn self
+    // cashback. Before that, a product order only adds KBP.
+    const buyerWasActive = user.status === 'ACTIVE' && !!user.activePackageId;
+    const selfCashback = buyerWasActive ? Math.round(purchase.totalKBP * selfRate * 100) / 100 : 0;
 
     purchase.paymentStatus = 'COMPLETED';
     await purchase.save({ session });
+
+    // The order's KBP goes on the member's dashboard total in the same
+    // transaction as the approval, so it is counted exactly once.
+    await User.updateOne({ _id: user._id }, { $inc: { totalKBP: Number(purchase.totalKBP) || 0 } }, { session });
 
     const orderNumber = `INV-REP-${Date.now().toString().slice(-8)}`;
     const newOrder = await Order.create([{
@@ -243,7 +251,8 @@ const approveRepurchasePurchase = async (req, res, next) => {
       distributionResult = await RepurchaseService.processRepurchaseDistribution(
         user._id,
         purchase.totalKBP,
-        orderNumber
+        orderNumber,
+        { creditKbp: false }
       );
     } catch (distErr) {
       console.error(`Repurchase distribution failed for approved purchase ${purchase._id}:`, distErr.message);
@@ -257,13 +266,42 @@ const approveRepurchasePurchase = async (req, res, next) => {
       console.error(`Fund KBP uplink failed for approved purchase ${purchase._id}:`, fundErr.message);
     }
 
+    // Product KBP may now reach the Entry Plan requirement — activate the
+    // membership automatically (idempotent; a no-op for active members).
+    let activation = null;
+    if (!buyerWasActive) {
+      try {
+        activation = await MembershipActivationService.activateIfEligible(user._id, {
+          trigger: 'REPURCHASE_APPROVAL',
+          source: orderNumber
+        });
+      } catch (actErr) {
+        console.error(`Membership activation check failed for approved purchase ${purchase._id}:`, actErr.message);
+      }
+    }
+
+    let kbpProgressNote = '';
+    if (!buyerWasActive && !activation?.activated) {
+      try {
+        const fresh = await User.findById(user._id).select('totalKBP status activePackageId').lean();
+        const progress = await MembershipActivationService.getMembershipProgress(fresh);
+        if (!progress.active && progress.requiredKBP > 0) {
+          kbpProgressNote = ` You now have ${progress.totalKBP.toLocaleString('en-IN')} KBP — ${progress.remainingKBP.toLocaleString('en-IN')} more KBP activates your ${progress.entryPackageName} membership.`;
+        }
+      } catch (progressErr) {
+        console.error(`KBP progress lookup failed for ${user.memberId}:`, progressErr.message);
+      }
+    }
+
     try {
       await Notification.create({
         userId: user._id,
         type: 'FINANCIAL',
         priority: 'HIGH',
         title: 'Repurchase Order Verified! 🛍️',
-        message: `Your payment for ${purchase.items.length} product(s) has been verified. ₹${selfCashback.toLocaleString('en-IN')} (${Math.round(selfRate * 100)}% Self Cashback) has been credited to your Repurchase Wallet.`,
+        message: buyerWasActive
+          ? `Your payment for ${purchase.items.length} product(s) has been verified. ₹${selfCashback.toLocaleString('en-IN')} (${Math.round(selfRate * 100)}% Self Cashback) has been credited to your Repurchase Wallet.`
+          : `Your payment for ${purchase.items.length} product(s) has been verified and ${Number(purchase.totalKBP || 0).toLocaleString('en-IN')} KBP has been added to your account.${kbpProgressNote}`,
         icon: '✅',
         color: '#16a34a',
         action: '/member/orders',
@@ -273,10 +311,15 @@ const approveRepurchasePurchase = async (req, res, next) => {
       console.error(`Notification failed for approved repurchase ${purchase._id}:`, notifErr.message);
     }
 
+    let message = `Repurchase order for ${user.memberId} approved.`;
+    if (buyerWasActive) message += ` ₹${selfCashback.toLocaleString('en-IN')} Self Cashback credited.`;
+    else message += ` ${Number(purchase.totalKBP || 0).toLocaleString('en-IN')} KBP added (member not active — no cashback).`;
+    if (activation?.activated) message += ` Member reached ${activation.requiredKBP} KBP and is now ACTIVE on the ${activation.packageName}.`;
+
     res.json({
       success: true,
-      message: `Repurchase order for ${user.memberId} approved. ₹${selfCashback.toLocaleString('en-IN')} Self Cashback credited.`,
-      data: { purchase, order: newOrder[0], distributionResult }
+      message,
+      data: { purchase, order: newOrder[0], distributionResult, activation: activation ? { activated: activation.activated, reason: activation.reason || null } : null }
     });
   } catch (error) {
     await session.abortTransaction();

@@ -119,6 +119,9 @@ const getBenefitText = (fundObj) => {
 
 const RepurchasePage = () => {
   const { user } = useAuth();
+  // Membership rule: only ACTIVE members earn self cashback. Before that,
+  // product orders only add KBP toward ACTIVE MEMBERSHIP.
+  const isActiveMember = user?.status === 'ACTIVE';
   const { showNotification } = useNotification();
   const [activeTab, setActiveTab] = useState('funds'); // 'store' | 'levels' | 'funds'
   const [products, setProducts] = useState([]);
@@ -441,6 +444,11 @@ const RepurchasePage = () => {
           <p className={styles.pageSubtitle}>
             Self Repurchase = <strong>{Math.round(SELF_REPURCHASE_RATE * 100)}% Cashback</strong> • {TOTAL_REPURCHASE_LEVELS}-Level Overrides (Requires Direct Sponsors) • Life Tension Free Funds
           </p>
+          {!isActiveMember && (
+            <p className={styles.pageSubtitle}>
+              <strong>Your account is not active yet:</strong> product purchases add KBP to your account. Reach the Entry Plan KBP to unlock ACTIVE MEMBERSHIP — cashback and all income start after that.
+            </p>
+          )}
         </div>
       </header>
 
@@ -619,10 +627,17 @@ const RepurchasePage = () => {
                         </div>
                       </div>
 
-                      <div className={styles.cashbackPill}>
-                        <span className={styles.cashbackLabel}>Self {Math.round(SELF_REPURCHASE_RATE * 100)}%</span>
-                        <strong className={styles.cashbackVal}>+₹{selfCashback.toLocaleString()}</strong>
-                      </div>
+                      {isActiveMember ? (
+                        <div className={styles.cashbackPill}>
+                          <span className={styles.cashbackLabel}>Self {Math.round(SELF_REPURCHASE_RATE * 100)}%</span>
+                          <strong className={styles.cashbackVal}>+₹{selfCashback.toLocaleString()}</strong>
+                        </div>
+                      ) : (
+                        <div className={styles.cashbackPill} title="Counts toward ACTIVE MEMBERSHIP">
+                          <span className={styles.cashbackLabel}>Adds</span>
+                          <strong className={styles.cashbackVal}>+{prod.kbp.toLocaleString()} KBP</strong>
+                        </div>
+                      )}
                     </div>
 
                     {(() => {
@@ -670,7 +685,11 @@ const RepurchasePage = () => {
                 <h3>🛒 Order Summary</h3>
                 <span className={styles.cartCountPill}>{calculateCartTotals.itemCount} items</span>
               </div>
-              <p className={styles.unlimitedNotice}>Unlimited repurchase • {Math.round(SELF_REPURCHASE_RATE * 100)}% Self Cashback after payment verification</p>
+              <p className={styles.unlimitedNotice}>
+                {isActiveMember
+                  ? `Unlimited repurchase • ${Math.round(SELF_REPURCHASE_RATE * 100)}% Self Cashback after payment verification`
+                  : 'KBP is added to your account after payment verification'}
+              </p>
 
               <div className={styles.summaryBreakdown}>
                 <div className={styles.summaryItem}>
@@ -683,13 +702,23 @@ const RepurchasePage = () => {
                   <span className={styles.highlightKBP}>{calculateCartTotals.totalKBP.toLocaleString()} KBP</span>
                 </div>
 
-                <div className={styles.cashbackHighlight}>
-                  <div className={styles.cashbackHeader}>
-                    <span>🎁 Self Repurchase Cashback ({Math.round(SELF_REPURCHASE_RATE * 100)}%)</span>
-                    <strong className={styles.cashbackAmount}>+ ₹{calculateCartTotals.selfIncome.toLocaleString()}</strong>
+                {isActiveMember ? (
+                  <div className={styles.cashbackHighlight}>
+                    <div className={styles.cashbackHeader}>
+                      <span>🎁 Self Repurchase Cashback ({Math.round(SELF_REPURCHASE_RATE * 100)}%)</span>
+                      <strong className={styles.cashbackAmount}>+ ₹{calculateCartTotals.selfIncome.toLocaleString()}</strong>
+                    </div>
+                    <small>Credited to your Repurchase Wallet once admin verifies your payment</small>
                   </div>
-                  <small>Credited to your Repurchase Wallet once admin verifies your payment</small>
-                </div>
+                ) : (
+                  <div className={styles.cashbackHighlight}>
+                    <div className={styles.cashbackHeader}>
+                      <span>🏅 KBP toward ACTIVE MEMBERSHIP</span>
+                      <strong className={styles.cashbackAmount}>+ {calculateCartTotals.totalKBP.toLocaleString()} KBP</strong>
+                    </div>
+                    <small>Added to your account once admin verifies your payment. Cashback and income start after your membership is active.</small>
+                  </div>
+                )}
               </div>
 
               <button
@@ -1292,7 +1321,11 @@ const RepurchasePage = () => {
                 <h2 className={checkoutStyles.successTitle}>Payment Submitted for Verification</h2>
                 <p className={checkoutStyles.successSubtitle}>
                   Thank you <strong>{user?.fullName || 'Member'}</strong>! Your payment transaction details and screenshot proof have been forwarded to our accounts team.
-                  Your order will be processed and Self Cashback credited to your <span className={checkoutStyles.activeTag}>Repurchase Wallet</span> once verified by admin.
+                  {isActiveMember ? (
+                    <>Your order will be processed and Self Cashback credited to your <span className={checkoutStyles.activeTag}>Repurchase Wallet</span> once verified by admin.</>
+                  ) : (
+                    <>Your order will be processed and its KBP added to your account once verified by admin — reaching the Entry Plan KBP activates your membership automatically.</>
+                  )}
                 </p>
 
                 <div className={checkoutStyles.receiptBox}>

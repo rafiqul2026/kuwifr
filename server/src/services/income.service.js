@@ -64,6 +64,19 @@ class IncomeService {
     }
     if (matchingResult) results.push(matchingResult);
 
+    // 2b. Leg volume that built up under this member while they were not
+    // ACTIVE was held, not matched (see BinaryService.calculateMatching).
+    // Now that this package order has activated them, match it. Safe to
+    // repeat: matching only ever pays volume not already matched.
+    try {
+      const ownNode = await BinaryNode.findOne({ userId });
+      if (ownNode && ((ownNode.leftVolume || 0) > 0 || (ownNode.rightVolume || 0) > 0)) {
+        await BinaryService.calculateMatching(ownNode, { triggeredByUserId: userId, triggeredByLeg: 'ACTIVATION', triggeredByKbp: 0 });
+      }
+    } catch (heldErr) {
+      console.error('   Held matching volume check failed:', heldErr.message);
+    }
+
     // 3. Leadership / Cheque Match Bonus is NOT computed here. Per the
     // business plan it is "50%/30%/20% on matching income of 1st/2nd/3rd
     // level's Leaders" — i.e. a % of the ACTUAL matching-income payout a
@@ -758,6 +771,36 @@ class IncomeService {
     }
   }
 
+  /**
+   * Records income a member would have earned but cannot, because they are
+   * not an ACTIVE member with a package yet. ₹0 credited, status FAILED.
+   */
+  async recordIneligibleIncome(userId, type, sourceId, sourceModel, kbp, rate, grossAmount, metadata = {}, earner = null) {
+    if (!earner) return; // unknown account — nothing to attach the record to
+    try {
+      const wallet = await WalletService.getOrCreateWallet(userId);
+      await IncomeTransaction.create({
+        userId,
+        transactionId: this.generateTransactionId(),
+        type,
+        sourceId,
+        sourceModel,
+        kbp,
+        rate,
+        grossAmount,
+        capAdjustment: grossAmount,
+        creditedAmount: 0,
+        walletType: ['REFERRAL_INCOME', 'MATCHING_INCOME', 'LEADERSHIP_INCOME_L1', 'LEADERSHIP_INCOME_L2', 'LEADERSHIP_INCOME_L3', 'FRANCHISE_ACTIVATION_OVERRIDE', 'FRANCHISE_KBP_OVERRIDE', 'FRANCHISE_SALE_COMMISSION'].includes(type) ? 'INCOME' : 'REPURCHASE',
+        walletId: wallet._id,
+        status: 'FAILED',
+        processedAt: new Date(),
+        metadata: { ...metadata, failureReason: `NOT_ACTIVE_MEMBER — earner status ${earner.status || 'UNKNOWN'}${earner.activePackageId ? '' : ', no package'}; income starts after membership activation` }
+      });
+    } catch (logError) {
+      console.error(`   ❌ Failed to record ineligible ${type} income:`, logError.message);
+    }
+  }
+
   // ============ INCOME CREDITING ============
 
   // Matching Income and Leadership Income are earned the instant a pair
@@ -781,7 +824,21 @@ class IncomeService {
   async creditIncome(userId, amount, type, sourceId, sourceModel, kbp, rate, metadata = {}) {
     if (amount <= 0) return null;
 
-    const walletType = ['REFERRAL_INCOME', 'MATCHING_INCOME', 'LEADERSHIP_INCOME_L1', 'LEADERSHIP_INCOME_L2', 'LEADERSHIP_INCOME_L3', 'FRANCHISE_ACTIVATION_OVERRIDE', 'FRANCHISE_KBP_OVERRIDE', 'FRANCHISE_SALE_COMMISSION'].includes(type) ? 'INCOME' : 'REPURCHASE';
+    // Membership rule: only ACTIVE members with a package earn income.
+    // Members still collecting product KBP toward the Entry Plan (see
+    // membershipActivation.service.js) earn nothing — the event is recorded
+    // as a ₹0 FAILED row so reports can explain it. Correction top-ups
+    // (metadata.correctionReason) repay income already earned while active,
+    // so they are not re-checked.
+    if (!metadata.correctionReason) {
+      const earner = await User.findById(userId).select('role status activePackageId').lean();
+      if (!earner || earner.role !== 'MEMBER' || earner.status !== 'ACTIVE' || !earner.activePackageId) {
+        await this.recordIneligibleIncome(userId, type, sourceId, sourceModel, kbp, rate, amount, metadata, earner);
+        return null;
+      }
+    }
+
+    const walletType =['REFERRAL_INCOME', 'MATCHING_INCOME', 'LEADERSHIP_INCOME_L1', 'LEADERSHIP_INCOME_L2', 'LEADERSHIP_INCOME_L3', 'FRANCHISE_ACTIVATION_OVERRIDE', 'FRANCHISE_KBP_OVERRIDE', 'FRANCHISE_SALE_COMMISSION'].includes(type) ? 'INCOME' : 'REPURCHASE';
     const isDeferred = IncomeService.DEFERRED_SETTLEMENT_TYPES.includes(type);
 
     try {

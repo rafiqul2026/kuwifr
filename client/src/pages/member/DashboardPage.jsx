@@ -99,6 +99,12 @@ const DashboardPage = () => {
   const [annIndex, setAnnIndex] = useState(0);
   const [offerIndex, setOfferIndex] = useState(0);
 
+  // Status from the live dashboard payload first (it reflects an automatic
+  // KBP activation immediately), falling back to the signed-in user.
+  const accountStatus = stats?.accountStatus || user?.status;
+  const isActiveMember = accountStatus === 'ACTIVE';
+  const membership = stats?.membership || null;
+
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
@@ -447,7 +453,7 @@ const DashboardPage = () => {
           <div className={styles.heroDecorBlobB} aria-hidden="true"></div>
           <div className={styles.heroMain}>
             <span className={styles.heroPill}>
-              {user?.status === 'ACTIVE' ? '✅ Active Member' : '⚡ Activation Pending'}
+              {isActiveMember ? '🏅 ACTIVE MEMBERSHIP' : '⚡ Activation Pending'}
             </span>
             <h1 className={styles.heroTitle}>
               Welcome back, {user?.fullName || 'Member'}
@@ -477,15 +483,15 @@ const DashboardPage = () => {
                 <>&nbsp;·&nbsp; Rank: <strong>{stats.currentRank.name}</strong></>
               ) : null}
               &nbsp;·&nbsp;
-              <span className={user?.status === 'ACTIVE' ? styles.heroStatusPillActive : styles.heroStatusPillInactive}>
-                ● {user?.status || 'INACTIVE'}
+              <span className={isActiveMember ? styles.heroStatusPillActive : styles.heroStatusPillInactive}>
+                ● {accountStatus || 'INACTIVE'}
               </span>
             </p>
             <Link
-              to={user?.status === 'ACTIVE' ? '/member/team' : '/member/packages'}
+              to={isActiveMember ? '/member/team' : '/member/repurchase'}
               className={styles.heroCtaBtn}
             >
-              {user?.status === 'ACTIVE' ? 'View My Team →' : 'Activate Account →'}
+              {isActiveMember ? 'View My Team →' : 'Shop & Collect KBP →'}
             </Link>
           </div>
           <div className={styles.heroQuickStats}>
@@ -544,17 +550,52 @@ const DashboardPage = () => {
           </div>
         )}
 
-        {/* Compact Inactive Member Banner */}
-        {user?.status !== 'ACTIVE' && (
-          <div className={styles.activationNoticeBanner}>
-            <div className={styles.noticeIconBox}>⚡</div>
-            <div className={styles.noticeTextBox}>
-              <h4>Account Currently INACTIVE</h4>
-              <p>Purchase any 1 of our packages to activate your account and start earning binary matching income.</p>
+        {/* KBP membership progress — members who are not ACTIVE yet collect
+            product KBP; reaching the Entry Plan KBP activates them. */}
+        {!isActiveMember && (
+          <div className={styles.membershipProgressCard}>
+            <div className={styles.membershipProgressHead}>
+              <div className={styles.noticeIconBox}>⚡</div>
+              <div className={styles.noticeTextBox}>
+                <h4>Unlock ACTIVE MEMBERSHIP</h4>
+                <p>
+                  {membership && membership.requiredKBP > 0
+                    ? `Collect ${membership.requiredKBP.toLocaleString('en-IN')} KBP from product purchases to activate the ${membership.entryPackageName} (${membership.entryPackageBadge}).`
+                    : 'Buy products to collect KBP and activate your membership.'}
+                  {' '}Commissions, level income and all other income start after activation.
+                </p>
+              </div>
+              <Link to="/member/repurchase" className={styles.noticeActionBtn}>
+                Shop Products →
+              </Link>
             </div>
-            <Link to="/member/packages" className={styles.noticeActionBtn}>
-              Activate Account →
-            </Link>
+            {membership && membership.requiredKBP > 0 && (
+              <>
+                <div
+                  className={styles.membershipProgressTrack}
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={membership.requiredKBP}
+                  aria-valuenow={Math.min(membership.totalKBP, membership.requiredKBP)}
+                  aria-label="KBP collected toward ACTIVE MEMBERSHIP"
+                >
+                  <div className={styles.membershipProgressFill} style={{ width: `${membership.progressPercent}%` }} />
+                </div>
+                <div className={styles.membershipProgressMeta}>
+                  <span>
+                    <strong>{membership.totalKBP.toLocaleString('en-IN')}</strong> / {membership.requiredKBP.toLocaleString('en-IN')} KBP
+                  </span>
+                  <span>
+                    {membership.remainingKBP > 0
+                      ? `${membership.remainingKBP.toLocaleString('en-IN')} KBP to go`
+                      : 'Requirement met — activating…'}
+                  </span>
+                </div>
+              </>
+            )}
+            <p className={styles.membershipProgressAlt}>
+              Prefer to activate now? <Link to="/member/packages">Buy a package →</Link>
+            </p>
           </div>
         )}
 

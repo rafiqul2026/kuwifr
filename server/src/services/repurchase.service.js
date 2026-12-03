@@ -44,7 +44,13 @@ class RepurchaseService {
    * record so it shows up in income history/admin reports the same way
    * referral/matching/leadership income does.
    */
-  static async processRepurchaseDistribution(buyerId, totalKBP, orderRef = '') {
+  /**
+   * Membership rule: a buyer who is not yet ACTIVE (no package) earns no
+   * self cashback — they only collect the KBP (see
+   * membershipActivation.service.js). Pass { creditKbp: false } when the
+   * caller already added the order's KBP to User.totalKBP itself.
+   */
+  static async processRepurchaseDistribution(buyerId, totalKBP, orderRef = '', { creditKbp = true } = {}) {
     if (!totalKBP || totalKBP <= 0) return { selfIncomeAmount: 0, distributedDownline: [] };
 
     const { selfRate, levelRates } = await SettingsService.getRepurchase();
@@ -59,8 +65,14 @@ class RepurchaseService {
       const buyer = await User.findById(buyerId).session(session);
       if (!buyer) throw new Error('Buyer account not found');
 
+      if (creditKbp) {
+        await User.findByIdAndUpdate(buyer._id, { $inc: { totalKBP } }, { session });
+      }
+
       // 1. Calculate & Credit Self Repurchase Cashback (into repurchaseBalance)
-      const selfIncomeAmount = Math.round(totalKBP * selfRate * 100) / 100;
+      // — only for ACTIVE members; before activation the buyer only earns KBP.
+      const buyerIsActive = buyer.status === 'ACTIVE' && !!buyer.activePackageId;
+      const selfIncomeAmount = buyerIsActive ? Math.round(totalKBP * selfRate * 100) / 100 : 0;
       if (selfIncomeAmount > 0) {
         const creditResult = await WalletService.credit(
           buyer._id,
@@ -96,12 +108,6 @@ class RepurchaseService {
           processedAt: new Date(),
           metadata: { orderRef }
         }], { session });
-
-        await User.findByIdAndUpdate(
-          buyer._id,
-          { $inc: { totalKBP } },
-          { session }
-        );
       }
 
       // 2. Traverse 10-Level Downline Matrix Uplink
@@ -126,7 +132,8 @@ class RepurchaseService {
         const maxUnlockedLevel = await this.getMaxUnlockedLevel(directActiveCount);
 
         // Commission credits only if this level is unlocked for the sponsor
-        if (commission > 0 && sponsor.status === 'ACTIVE' && level <= maxUnlockedLevel) {
+        // and the sponsor is an ACTIVE member with a package.
+        if (commission > 0 && sponsor.status === 'ACTIVE' && sponsor.activePackageId && level <= maxUnlockedLevel) {
           const creditResult = await WalletService.credit(
             sponsor._id,
             commission,
@@ -179,7 +186,7 @@ class RepurchaseService {
 
       await session.commitTransaction();
       session.endSession();
-      return { success: true, selfIncomeAmount, distributedDownline };
+      return { success: true, selfIncomeAmount, buyerIsActive, distributedDownline };
     } catch (error) {
       await session.abortTransaction();
       session.endSession();

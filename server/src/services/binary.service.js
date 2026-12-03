@@ -468,6 +468,14 @@ class BinaryService {
     // previous first-pair-only gate did, so a downline member's status
     // later flipping inactive can't claw back an already-qualified node's
     // matching income.
+    // Membership rule: a member who is not ACTIVE with a package earns no
+    // income yet. Their leg volume is kept (not matched/consumed), so it
+    // pays out normally once they activate (see membershipActivation.service.js).
+    const memberIsActive = user.status === 'ACTIVE' && !!user.activePackageId;
+    if (!memberIsActive && !user.isSystemRoot) {
+      return node;
+    }
+
     const alreadyQualified = (node.matchingVolume || 0) > 0 || (node.pairCount || 0) > 0;
     let isEligible = alreadyQualified;
     if (!isEligible) {
