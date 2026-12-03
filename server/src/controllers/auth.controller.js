@@ -289,7 +289,7 @@ const register = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: `Account created successfully! Your User ID is ${user.memberId}. Status: INACTIVE (Purchase a package to activate).`,
+      message: `Account created successfully! Your User ID is ${user.memberId}. You are a Pre Primary Member — buy products from the Product Store to collect KBP, or buy a package to activate.`,
       data: {
         token,
         memberId: user.memberId,

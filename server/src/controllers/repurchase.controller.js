@@ -214,7 +214,7 @@ const approveRepurchasePurchase = async (req, res, next) => {
       orderNumber,
       orderType: 'REPURCHASE',
       packageType: 'REPURCHASE',
-      packageName: 'Repurchase Order',
+      packageName: buyerWasActive ? 'Repurchase Order' : 'Product Order',
       customerName: user.fullName,
       customerEmail: user.email,
       customerPhone: user.phoneNumber,
@@ -299,7 +299,7 @@ const approveRepurchasePurchase = async (req, res, next) => {
         userId: user._id,
         type: 'FINANCIAL',
         priority: 'HIGH',
-        title: 'Repurchase Order Verified! 🛍️',
+        title: buyerWasActive ? 'Repurchase Order Verified! 🛍️' : 'Product Order Verified! 🛍️',
         message: buyerWasActive
           ? `Your payment for ${purchase.items.length} product(s) has been verified. ₹${selfCashback.toLocaleString('en-IN')} (${Math.round(selfRate * 100)}% Self Cashback) has been credited to your Repurchase Wallet.`
           : `Your payment for ${purchase.items.length} product(s) has been verified and ${Number(purchase.totalKBP || 0).toLocaleString('en-IN')} KBP has been added to your account.${kbpProgressNote}`,

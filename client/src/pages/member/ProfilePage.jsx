@@ -5,6 +5,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './ProfilePage.module.css';
+import { memberStatusLabel } from '../../utils/memberStatus';
 
 const ProfilePage = () => {
   const { user, refreshUser } = useAuth();
@@ -349,7 +350,7 @@ const ProfilePage = () => {
               <div className={styles.heroStatItem}>
                 <span className={styles.statLabel}>STATUS</span>
                 <strong className={activeUser?.status === 'ACTIVE' ? styles.statValueActive : styles.statValueInactive}>
-                  {activeUser?.status || 'ACTIVE'}
+                  {activeUser?.status ? memberStatusLabel(activeUser.status) : '—'}
                 </strong>
               </div>
             </div>

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import styles from './AdminDashboardPage.module.css';
+import { memberStatusLabel } from '../../utils/memberStatus';
 
 const AdminDashboardPage = () => {
   const [stats, setStats] = useState({
@@ -390,7 +391,7 @@ const AdminDashboardPage = () => {
                       <td className={styles.secondaryCell}>{user.email}</td>
                       <td>
                         <span className={`${styles.badge} ${styles[user.status?.toLowerCase() || 'inactive']}`}>
-                          {user.status || 'INACTIVE'}
+                          {memberStatusLabel(user.status)}
                         </span>
                       </td>
                       <td className={styles.dateCell}>

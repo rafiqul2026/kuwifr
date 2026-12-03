@@ -28,6 +28,7 @@ import {
   FiDownload
 } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
+import { isPrePrimaryStatus, PRE_PRIMARY_LABEL, PRODUCT_STORE_PATH } from '../../utils/memberStatus';
 import useFranchiseMembership from "../../hooks/useFranchiseMembership";
 import heroStyles from "../../pages/member/FranchiseHero.module.css";
 import { useInstallApp } from "../../utils/pwaInstall";
@@ -87,6 +88,14 @@ const MemberLayout = () => {
   const [packageDropdownOpen, setPackageDropdownOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const { user, logout, impersonation, stopImpersonation } = useAuth();
+  // Pre Primary Members (not yet ACTIVE) shop in the Product Store; ACTIVE
+  // members in the Repurchase Store.
+  const isPrePrimary = user?.role === 'MEMBER' && isPrePrimaryStatus(user?.status);
+  const visibleNavItems = navItems.map((item) =>
+    item.id === 'repurchase' && isPrePrimary
+      ? { ...item, id: 'product_store', label: 'Product Store', path: PRODUCT_STORE_PATH }
+      : item
+  );
   const { isFranchise } = useFranchiseMembership();
   const [returningToAdmin, setReturningToAdmin] = useState(false);
 
@@ -298,14 +307,17 @@ const MemberLayout = () => {
             <div className={styles.sidebarUserInfo}>
               <span className={styles.sidebarUserName}>{user?.fullName || "Member"}</span>
               <span className={styles.sidebarUserRole}>
-                {user?.memberId ? `ID: ${user.memberId}` : "Active Member"}
+                {user?.memberId ? `ID: ${user.memberId}` : "Member"}
+              </span>
+              <span className={styles.sidebarUserRole} style={{ fontWeight: 700, color: isPrePrimary ? '#b45309' : '#15803d' }}>
+                {isPrePrimary ? PRE_PRIMARY_LABEL : user?.status === 'ACTIVE' ? '🏅 Active Member' : ''}
               </span>
               {isFranchise && <span className={heroStyles.badge} style={{ marginTop: 4, alignSelf: 'flex-start' }}>👑 Franchise Partner</span>}
             </div>
           </div>
 
           <nav className={styles.sidebarNav}>
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               if (item.isDropdown) {
                 const isGroupActive =
                   item.id === "profile_group" ? isProfileGroupActive : isPackageGroupActive;
@@ -617,7 +629,7 @@ const MemberLayout = () => {
         </div>
 
         <nav className={styles.drawerNav}>
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             if (item.isDropdown) {
               return (
                 <div key={item.id} className={styles.drawerSubmenuGroup}>

@@ -1,11 +1,13 @@
 // client/src/pages/member/RepurchasePage.jsx
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../hooks/useNotification';
 import { takeRepurchasePrefill } from '../../utils/repurchasePrefill';
 import styles from './RepurchasePage.module.css';
 import { formatProductSize } from '../../utils/productWeight';
+import { PRE_PRIMARY_LABEL, PRODUCT_STORE_PATH, REPURCHASE_STORE_PATH, memberStatusLabel } from '../../utils/memberStatus';
 // Reuses the exact same manual-UPI QR / UTR / screenshot checkout modal
 // already proven for Buy Package (PackagesPage.jsx) — same look, same
 // verification flow, just fed from this page's cart instead of a package.
@@ -118,12 +120,50 @@ const getBenefitText = (fundObj) => {
 // ============ MAIN COMPONENT ============
 
 const RepurchasePage = () => {
-  const { user } = useAuth();
+  const { user, checkAuth } = useAuth();
   // Membership rule: only ACTIVE members earn self cashback. Before that,
   // product orders only add KBP toward ACTIVE MEMBERSHIP.
   const isActiveMember = user?.status === 'ACTIVE';
+  // Pre Primary Members (not yet ACTIVE) see this page as the Product Store:
+  // just the catalog, checkout and their KBP progress — no repurchase
+  // wallets, level matrix or funds, which only apply to ACTIVE members.
+  const isProductStore = !isActiveMember;
+  const navigate = useNavigate();
+  const location = useLocation();
   const { showNotification } = useNotification();
-  const [activeTab, setActiveTab] = useState('funds'); // 'store' | 'levels' | 'funds'
+  const [activeTab, setActiveTab] = useState(() => (user?.status === 'ACTIVE' ? 'funds' : 'store')); // 'store' | 'levels' | 'funds'
+  const [membership, setMembership] = useState(null);
+
+  // Keep each member on the right store URL.
+  useEffect(() => {
+    if (!user) return;
+    const want = isActiveMember ? REPURCHASE_STORE_PATH : PRODUCT_STORE_PATH;
+    const here = location.pathname.replace(/\/+$/, '');
+    if ((here === PRODUCT_STORE_PATH || here === REPURCHASE_STORE_PATH) && here !== want) {
+      navigate(`${want}${location.search}`, { replace: true });
+    }
+  }, [user, isActiveMember, location.pathname, location.search, navigate]);
+
+  useEffect(() => {
+    if (isProductStore && activeTab !== 'store') setActiveTab('store');
+  }, [isProductStore, activeTab]);
+
+  // KBP progress toward the Entry Plan. If the member has just become
+  // ACTIVE (KBP reached), refresh the signed-in user so the page and menu
+  // switch to the Repurchase Store.
+  useEffect(() => {
+    if (!isProductStore) return undefined;
+    let cancelled = false;
+    api.get('/api/users/membership')
+      .then((res) => {
+        if (cancelled || !res.data?.success) return;
+        const data = res.data.data;
+        setMembership(data);
+        if (data.active || data.status === 'ACTIVE') checkAuth?.();
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isProductStore, checkAuth]);
   const [products, setProducts] = useState([]);
   const [cart, setCart] = useState({});
   const [levelStats, setLevelStats] = useState([]);
@@ -437,21 +477,57 @@ const RepurchasePage = () => {
   return (
     <div className={styles.repurchaseContainer}>
       {/* Header Banner */}
-      <header className={styles.pageHeader}>
-        <div className={styles.headerTitleWrap}>
-          <span className={styles.pillBadge}>✨ {TOTAL_REPURCHASE_LEVELS}-Level Matrix & Target Fund Engine</span>
-          <h1 className={styles.pageTitle}>Repurchase Income & Store</h1>
-          <p className={styles.pageSubtitle}>
-            Self Repurchase = <strong>{Math.round(SELF_REPURCHASE_RATE * 100)}% Cashback</strong> • {TOTAL_REPURCHASE_LEVELS}-Level Overrides (Requires Direct Sponsors) • Life Tension Free Funds
-          </p>
-          {!isActiveMember && (
+      {isProductStore ? (
+        <header className={styles.pageHeader}>
+          <div className={styles.headerTitleWrap}>
+            <span className={styles.pillBadge}>🛍️ {PRE_PRIMARY_LABEL}</span>
+            <h1 className={styles.pageTitle}>Product Store</h1>
             <p className={styles.pageSubtitle}>
-              <strong>Your account is not active yet:</strong> product purchases add KBP to your account. Reach the Entry Plan KBP to unlock ACTIVE MEMBERSHIP — cashback and all income start after that.
+              Buy products and collect <strong>KBP</strong>. When your KBP reaches{' '}
+              <strong>{membership?.requiredKBP ? membership.requiredKBP.toLocaleString('en-IN') : 600} KBP</strong>, your
+              {' '}{membership?.entryPackageName || 'Standard Package'} membership activates automatically.
+              No cashback is paid before activation — commissions, level income and cashback start once you are ACTIVE.
             </p>
-          )}
-        </div>
-      </header>
+            {membership && membership.requiredKBP > 0 && (
+              <div className={styles.prePrimaryProgress}>
+                <div
+                  className={styles.prePrimaryTrack}
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={membership.requiredKBP}
+                  aria-valuenow={Math.min(membership.totalKBP, membership.requiredKBP)}
+                  aria-label="KBP collected toward Standard Package"
+                >
+                  <div className={styles.prePrimaryFill} style={{ width: `${membership.progressPercent}%` }} />
+                </div>
+                <div className={styles.prePrimaryMeta}>
+                  <span><strong>{membership.totalKBP.toLocaleString('en-IN')}</strong> / {membership.requiredKBP.toLocaleString('en-IN')} KBP</span>
+                  <span>
+                    {membership.remainingKBP > 0
+                      ? `${membership.remainingKBP.toLocaleString('en-IN')} KBP to go`
+                      : 'Requirement met — activating…'}
+                  </span>
+                </div>
+              </div>
+            )}
+            <p className={styles.pageSubtitle}>
+              Prefer to activate now? <Link to="/member/packages">Buy a package →</Link>
+            </p>
+          </div>
+        </header>
+      ) : (
+        <header className={styles.pageHeader}>
+          <div className={styles.headerTitleWrap}>
+            <span className={styles.pillBadge}>✨ {TOTAL_REPURCHASE_LEVELS}-Level Matrix & Target Fund Engine</span>
+            <h1 className={styles.pageTitle}>Repurchase Income & Store</h1>
+            <p className={styles.pageSubtitle}>
+              Self Repurchase = <strong>{Math.round(SELF_REPURCHASE_RATE * 100)}% Cashback</strong> • {TOTAL_REPURCHASE_LEVELS}-Level Overrides (Requires Direct Sponsors) • Life Tension Free Funds
+            </p>
+          </div>
+        </header>
+      )}
 
+      {!isProductStore && (<>
       {/* 3 Dedicated Wallet Cards + Direct Sponsor Counter */}
       <section className={styles.walletGrid}>
         <div className={`${styles.walletCard} ${styles.totalWallet}`}>
@@ -551,6 +627,7 @@ const RepurchasePage = () => {
           </span>
         </div>
       </section>
+      </>)}
 
       {/* ================= TAB 1: PRODUCT STORE ================= */}
       {activeTab === 'store' && (
@@ -735,7 +812,7 @@ const RepurchasePage = () => {
       )}
 
       {/* ================= TAB 2: 10-LEVEL DOWNLINE TREE (DIRECT UNLOCK ENFORCED) ================= */}
-      {activeTab === 'levels' && (
+      {!isProductStore && activeTab === 'levels' && (
         <section className={styles.levelsContainer}>
           {/* Direct Sponsor Unlock Rule Banner */}
           <div className={styles.matrixRibbon}>
@@ -870,7 +947,7 @@ const RepurchasePage = () => {
                             <td><span className={styles.kbpPointChip}>{m.totalKBP?.toLocaleString() || 0} KBP</span></td>
                             <td>
                               <span className={`${styles.statusChip} ${m.status === 'ACTIVE' ? styles.statusActive : styles.statusInactive}`}>
-                                {m.status || 'ACTIVE'}
+                                {m.status ? memberStatusLabel(m.status) : 'ACTIVE'}
                               </span>
                             </td>
                           </tr>
@@ -885,7 +962,7 @@ const RepurchasePage = () => {
       )}
 
       {/* ================= TAB 3: LIFE TENSION FREE FUNDS ================= */}
-      {activeTab === 'funds' && (
+      {!isProductStore && activeTab === 'funds' && (
         <section className={styles.fundsContainer}>
           <div className={styles.fundsHero}>
             <div className={styles.fundsHeroContent}>

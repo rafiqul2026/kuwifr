@@ -6,6 +6,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './DashboardPage.module.css';
+import { PRE_PRIMARY_LABEL, PRODUCT_STORE_PATH, memberStatusLabel } from '../../utils/memberStatus';
 import heroStyles from './FranchiseHero.module.css';
 import useFranchiseMembership from '../../hooks/useFranchiseMembership';
 
@@ -72,7 +73,7 @@ const formatISTClock = (date) => {
  * ============================================================================
  */
 const DashboardPage = () => {
-  const { user } = useAuth();
+  const { user, checkAuth } = useAuth();
   const { isFranchise, since: franchiseSince } = useFranchiseMembership();
   const { showNotification } = useNotification();
 
@@ -104,6 +105,15 @@ const DashboardPage = () => {
   const accountStatus = stats?.accountStatus || user?.status;
   const isActiveMember = accountStatus === 'ACTIVE';
   const membership = stats?.membership || null;
+
+  // An automatic KBP activation shows up in the dashboard payload first —
+  // refresh the signed-in user so the menu (Product Store → Repurchase
+  // Store) and every other page see the new status too.
+  useEffect(() => {
+    if (stats?.accountStatus && user?.status && stats.accountStatus !== user.status) {
+      checkAuth?.();
+    }
+  }, [stats?.accountStatus, user?.status, checkAuth]);
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -453,7 +463,7 @@ const DashboardPage = () => {
           <div className={styles.heroDecorBlobB} aria-hidden="true"></div>
           <div className={styles.heroMain}>
             <span className={styles.heroPill}>
-              {isActiveMember ? '🏅 ACTIVE MEMBERSHIP' : '⚡ Activation Pending'}
+              {isActiveMember ? '🏅 ACTIVE MEMBERSHIP' : `🛍️ ${PRE_PRIMARY_LABEL}`}
             </span>
             <h1 className={styles.heroTitle}>
               Welcome back, {user?.fullName || 'Member'}
@@ -484,11 +494,11 @@ const DashboardPage = () => {
               ) : null}
               &nbsp;·&nbsp;
               <span className={isActiveMember ? styles.heroStatusPillActive : styles.heroStatusPillInactive}>
-                ● {accountStatus || 'INACTIVE'}
+                ● {memberStatusLabel(accountStatus)}
               </span>
             </p>
             <Link
-              to={isActiveMember ? '/member/team' : '/member/repurchase'}
+              to={isActiveMember ? '/member/team' : PRODUCT_STORE_PATH}
               className={styles.heroCtaBtn}
             >
               {isActiveMember ? 'View My Team →' : 'Shop & Collect KBP →'}
@@ -557,7 +567,7 @@ const DashboardPage = () => {
             <div className={styles.membershipProgressHead}>
               <div className={styles.noticeIconBox}>⚡</div>
               <div className={styles.noticeTextBox}>
-                <h4>Unlock ACTIVE MEMBERSHIP</h4>
+                <h4>You are a {PRE_PRIMARY_LABEL} — unlock ACTIVE MEMBERSHIP</h4>
                 <p>
                   {membership && membership.requiredKBP > 0
                     ? `Collect ${membership.requiredKBP.toLocaleString('en-IN')} KBP from product purchases to activate the ${membership.entryPackageName} (${membership.entryPackageBadge}).`
@@ -565,8 +575,8 @@ const DashboardPage = () => {
                   {' '}Commissions, level income and all other income start after activation.
                 </p>
               </div>
-              <Link to="/member/repurchase" className={styles.noticeActionBtn}>
-                Shop Products →
+              <Link to={PRODUCT_STORE_PATH} className={styles.noticeActionBtn}>
+                Product Store →
               </Link>
             </div>
             {membership && membership.requiredKBP > 0 && (
@@ -989,7 +999,7 @@ const DashboardPage = () => {
                       <span
                         className={m.status === 'ACTIVE' ? styles.recentStatusPillActive : styles.recentStatusPillInactive}
                       >
-                        {m.status}
+                        {memberStatusLabel(m.status)}
                       </span>
                     </div>
                   ))}

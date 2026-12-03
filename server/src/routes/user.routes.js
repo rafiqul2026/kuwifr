@@ -4,6 +4,7 @@ const router = express.Router();
 const multer = require('multer');
 const {
   getDashboardStats,
+  getMembershipStatus,
   getProfile,
   updateProfile,
   uploadProfilePhoto,
@@ -89,6 +90,7 @@ router.use(auth);
 // ============ SPECIFIC STATIC ROUTES FIRST ============
 router.get('/dashboard-stats', getDashboardStats);
 router.get('/dashboard', getDashboardStats);
+router.get('/membership', getMembershipStatus);
 router.get('/profile', getProfile);
 router.put('/profile', updateProfile);
 

@@ -44,6 +44,8 @@ const MemberRoutes = () => {
         <Route path="wallet" element={<WalletPage />} />
         <Route path="bonanza" element={<BonanzaPage />} />
         <Route path="repurchase" element={<RepurchasePage />} />
+        {/* Pre Primary Members shop here (same catalog/checkout, KBP only) */}
+        <Route path="product-store" element={<RepurchasePage />} />
         <Route path="income" element={<IncomePage />} />
         <Route path="team" element={<TeamPage />} />
         <Route path="business" element={<BusinessPage />} />

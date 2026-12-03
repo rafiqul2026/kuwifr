@@ -12,6 +12,7 @@ import api from '../../services/api';
 import { useNotification } from '../../hooks/useNotification';
 import { useAuth } from '../../context/AuthContext';
 import styles from './AdminMemberDetailPage.module.css';
+import { memberStatusLabel } from '../../utils/memberStatus';
 
 const formatINR = (val) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(val) || 0);
@@ -151,7 +152,7 @@ const AdminMemberDetailPage = () => {
           <div className={styles.profileMetaRow}>
             <span className={styles.memberIdChip}>{user.memberId || '—'}</span>
             <span className={`${styles.statusChip} ${styles['status_' + (user.status || 'INACTIVE')]}`}>
-              {user.status || 'INACTIVE'}
+              {memberStatusLabel(user.status)}
             </span>
             <button
               type="button"
@@ -196,7 +197,7 @@ const AdminMemberDetailPage = () => {
           <label>Change Status</label>
           <select value={user.status || ''} onChange={handleStatusChange} disabled={updatingStatus}>
             {STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>{s}</option>
+              <option key={s} value={s}>{s === 'INACTIVE' ? 'PRE PRIMARY (INACTIVE)' : s.replace(/_/g, ' ')}</option>
             ))}
           </select>
         </div>

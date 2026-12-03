@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './AdminInsights.module.css';
+import { memberStatusLabel } from '../../utils/memberStatus';
 import { formatNum, formatDate, downloadCsv, statusBadgeClass } from './adminInsightsUtils';
 
 const PAGE_SIZE = 25;
@@ -116,7 +117,7 @@ const AdminKbpReportPage = () => {
         <select className={styles.select} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
           <option value="">All statuses</option>
           <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
+          <option value="INACTIVE">Pre Primary (Inactive)</option>
           <option value="SUSPENDED">Suspended</option>
         </select>
         <select className={styles.select} value={sort} onChange={(e) => { setPage(1); setSort(e.target.value); }}>

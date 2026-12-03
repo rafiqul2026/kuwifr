@@ -5,6 +5,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './GrowthGenerationPage.module.css';
+import { memberStatusLabel } from '../../utils/memberStatus';
 
 // Node colour per package tier — same palette as the package cards on
 // PackagesPage.jsx (THEME_COLORS). Keyed by the stable Package.type code the
@@ -509,7 +510,7 @@ const GrowthGenerationPage = () => {
           <div className={styles.tooltipHeader}>
             <strong>Member Overview</strong>
             <span className={hoveredNode.status === 'ACTIVE' ? styles.statusActive : styles.statusInactive}>
-              ● {hoveredNode.status || 'ACTIVE'}
+              ● {hoveredNode.status ? memberStatusLabel(hoveredNode.status) : 'ACTIVE'}
             </span>
           </div>
           <div className={styles.tooltipBody}>

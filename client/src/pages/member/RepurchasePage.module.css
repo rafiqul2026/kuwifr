@@ -1394,3 +1394,32 @@
   font-weight: 600;
   color: #737373;
 }
+
+
+/* Product Store (Pre Primary Member) KBP progress */
+.prePrimaryProgress {
+  margin-top: 10px;
+  max-width: 520px;
+}
+
+.prePrimaryTrack {
+  height: 10px;
+  background: rgba(253, 153, 17, 0.2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.prePrimaryFill {
+  height: 100%;
+  background: linear-gradient(90deg, #fd9911, #16a34a);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.prePrimaryMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+}

@@ -116,6 +116,42 @@ const evaluateMemberRank = async (user) => {
   };
 };
 
+/**
+ * KBP membership progress for the signed-in member (Product Store / Pre
+ * Primary Member view). Also activates a member whose product KBP already
+ * meets the Entry Plan (idempotent safety net, same as the dashboard).
+ * GET /api/users/membership
+ */
+const getMembershipStatus = async (req, res, next) => {
+  try {
+    const MembershipActivationService = require('../services/membershipActivation.service');
+    let user = await User.findById(req.userId).select('role status activePackageId totalKBP').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'Member profile not found' });
+
+    let activated = false;
+    if (user.role === 'MEMBER' && !(user.status === 'ACTIVE' && user.activePackageId)) {
+      const result = await MembershipActivationService.activateIfEligible(user._id, { trigger: 'MEMBERSHIP_CHECK' });
+      if (result.activated) {
+        activated = true;
+        user = await User.findById(req.userId).select('role status activePackageId totalKBP').lean();
+      }
+    }
+
+    const progress = await MembershipActivationService.getMembershipProgress(user);
+    res.json({
+      success: true,
+      data: {
+        ...progress,
+        status: user.status,
+        isPrePrimary: !progress.active && ['INACTIVE', 'PENDING_VERIFICATION'].includes(user.status),
+        justActivated: activated
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getDashboardStats = async (req, res, next) => {
   try {
     const userId = req.userId;
@@ -1438,6 +1474,7 @@ const verifySponsor = async (req, res, next) => {
 
 module.exports = {
   getDashboardStats,
+  getMembershipStatus,
   getProfile,
   updateProfile,
   uploadProfilePhoto,

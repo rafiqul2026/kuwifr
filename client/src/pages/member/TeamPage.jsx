@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './TeamPage.module.css';
+import { memberStatusLabel } from '../../utils/memberStatus';
 
 const formatDate = (value) => {
   if (!value) return '—';
@@ -324,7 +325,7 @@ const TeamPage = () => {
             >
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active Members</option>
-              <option value="INACTIVE">Inactive Members</option>
+              <option value="INACTIVE">Pre Primary Members</option>
             </select>
 
             <button
@@ -448,7 +449,7 @@ const TeamPage = () => {
                                   <td className={styles.tdStatus}>
                                     <span className={isActive ? styles.badgeActive : styles.badgeInactive}>
                                       <span className={styles.statusDot}></span>
-                                      {member.status}
+                                      {memberStatusLabel(member.status)}
                                     </span>
                                   </td>
 
@@ -505,7 +506,7 @@ const TeamPage = () => {
                 </div>
                 <h4 className={styles.heroName}>{viewMember.fullName}</h4>
                 <span className={viewMember.status === 'ACTIVE' ? styles.badgeActiveHero : styles.badgeInactiveHero}>
-                  {viewMember.status}
+                  {memberStatusLabel(viewMember.status)}
                 </span>
               </div>
 
