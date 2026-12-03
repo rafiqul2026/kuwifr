@@ -65,6 +65,17 @@ const repurchasePurchaseSchema = new mongoose.Schema(
     adminRemarks: {
       type: String
     },
+    // Which store the order came from: PRODUCT_STORE = a Pre Primary
+    // (not yet active) member buying for KBP; REPURCHASE_STORE = an ACTIVE
+    // member. Set at checkout from the buyer's status. Admins verify the two
+    // in separate queues (Product Purchase / Repurchase Verification).
+    // Older records have no value — see classifyLegacyStoreTypes in
+    // repurchase.controller.js.
+    storeType: {
+      type: String,
+      enum: ['PRODUCT_STORE', 'REPURCHASE_STORE'],
+      index: true
+    },
     // Set once approved — the real Order created for this repurchase.
     orderId: {
       type: mongoose.Schema.Types.ObjectId,

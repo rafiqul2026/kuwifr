@@ -15,7 +15,8 @@ import styles from './AdminAlertsPage.module.css';
 const TYPE_ICON_CLASS = {
   SIGNUP: styles.iconGreen,
   KYC: styles.iconAmber,
-  WITHDRAWAL: styles.iconTeal
+  WITHDRAWAL: styles.iconTeal,
+  PRODUCT_PURCHASE: styles.iconAmber
 };
 
 const formatRelativeTime = (date) => {

@@ -116,10 +116,11 @@ const submitRepurchasePurchase = async (req, res, next) => {
       return res.status(400).json({ success: false, message: `${stockError} Please lower the quantity and try again.` });
     }
 
-    const user = await User.findById(userId).select('memberId fullName');
+    const user = await User.findById(userId).select('memberId fullName status activePackageId');
     if (!user) {
       return res.status(404).json({ success: false, message: 'Member not found' });
     }
+    const storeType = user.status === 'ACTIVE' && user.activePackageId ? 'REPURCHASE_STORE' : 'PRODUCT_STORE';
 
     const newPurchase = await RepurchasePurchase.create({
       user: user._id,
@@ -131,7 +132,8 @@ const submitRepurchasePurchase = async (req, res, next) => {
       paymentMethod: paymentMethod || 'UPI_GATEWAY',
       transactionId: String(transactionId).trim(),
       paymentStatus: 'PENDING_VERIFICATION',
-      paymentProof: paymentProof || ''
+      paymentProof: paymentProof || '',
+      storeType
     });
 
     res.status(201).json({
@@ -202,6 +204,7 @@ const approveRepurchasePurchase = async (req, res, next) => {
     const selfCashback = buyerWasActive ? Math.round(purchase.totalKBP * selfRate * 100) / 100 : 0;
 
     purchase.paymentStatus = 'COMPLETED';
+    if (!purchase.storeType) purchase.storeType = buyerWasActive ? 'REPURCHASE_STORE' : 'PRODUCT_STORE';
     await purchase.save({ session });
 
     // The order's KBP goes on the member's dashboard total in the same
@@ -351,20 +354,26 @@ const rejectRepurchasePurchase = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Purchase record not found' });
     }
 
+    if (purchase.paymentStatus === 'COMPLETED') {
+      return res.status(400).json({ success: false, message: 'This purchase is already approved and cannot be rejected.' });
+    }
+
     purchase.paymentStatus = 'FAILED';
     purchase.adminRemarks = reason || 'Payment could not be verified.';
     await purchase.save();
+    const isProductStore = purchase.storeType === 'PRODUCT_STORE';
+    const storeName = isProductStore ? 'Product Store' : 'Repurchase Store';
 
     try {
       await Notification.create({
         userId: purchase.user,
         type: 'FINANCIAL',
         priority: 'HIGH',
-        title: 'Repurchase payment verification failed',
-        message: `Your Repurchase Store payment submission could not be verified. Reason: ${purchase.adminRemarks}. Please resubmit with correct details.`,
+        title: `${storeName} payment verification failed`,
+        message: `Your ${storeName} payment submission could not be verified. Reason: ${purchase.adminRemarks}. Please resubmit with correct details.`,
         icon: '⚠️',
         color: '#dc2626',
-        action: '/member/repurchase',
+        action: isProductStore ? '/member/product-store' : '/member/repurchase',
         actionLabel: 'Resubmit Payment'
       });
     } catch (notifErr) {
@@ -373,12 +382,47 @@ const rejectRepurchasePurchase = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'Repurchase payment request rejected.',
+      message: `${storeName} payment request rejected.`,
       data: purchase
     });
   } catch (error) {
     next(error);
   }
+};
+
+const STORE_TYPES = ['PRODUCT_STORE', 'REPURCHASE_STORE'];
+
+/**
+ * Purchases made before storeType existed get one here, once:
+ *   - approved: from the order it created ('Product Order' = the buyer was
+ *     not active, see approveRepurchasePurchase), else Repurchase Store;
+ *   - pending / rejected: from the buyer's current status.
+ * A no-op (one indexed count) once every record is tagged.
+ */
+const classifyLegacyStoreTypes = async () => {
+  const untagged = await RepurchasePurchase.find({ storeType: null })
+    .select('_id user paymentStatus orderId')
+    .limit(500)
+    .lean();
+  if (!untagged.length) return;
+
+  const [orders, users] = await Promise.all([
+    Order.find({ _id: { $in: untagged.map((p) => p.orderId).filter(Boolean) } }).select('packageName').lean(),
+    User.find({ _id: { $in: untagged.map((p) => p.user) } }).select('status activePackageId').lean()
+  ]);
+  const orderName = new Map(orders.map((o) => [String(o._id), o.packageName]));
+  const userActive = new Map(users.map((u) => [String(u._id), u.status === 'ACTIVE' && !!u.activePackageId]));
+
+  const ops = untagged.map((p) => {
+    let storeType;
+    if (p.paymentStatus === 'COMPLETED') {
+      storeType = orderName.get(String(p.orderId)) === 'Product Order' ? 'PRODUCT_STORE' : 'REPURCHASE_STORE';
+    } else {
+      storeType = userActive.get(String(p.user)) ? 'REPURCHASE_STORE' : 'PRODUCT_STORE';
+    }
+    return { updateOne: { filter: { _id: p._id, storeType: null }, update: { $set: { storeType } } } };
+  });
+  await RepurchasePurchase.bulkWrite(ops, { ordered: false });
 };
 
 /**
@@ -396,7 +440,14 @@ const getAdminRepurchaseAnalytics = async (req, res, next) => {
     // only ~50 records. Excluded here before the same happens to this
     // endpoint; "View Proof" now fetches just that one purchase's image on
     // demand (see getRepurchasePurchaseProof below).
-    const purchases = await RepurchasePurchase.find().select('-paymentProof').sort({ createdAt: -1 }).lean();
+    // ?store=PRODUCT_STORE (Product Purchase Verification) or
+    // ?store=REPURCHASE_STORE (Repurchase Verification); no value = all.
+    const store = STORE_TYPES.includes(req.query.store) ? req.query.store : null;
+    await classifyLegacyStoreTypes();
+    const purchases = await RepurchasePurchase.find(store ? { storeType: store } : {})
+      .select('-paymentProof')
+      .sort({ createdAt: -1 })
+      .lean();
 
     const totalRevenue = purchases
       .filter((p) => p.paymentStatus === 'COMPLETED')

@@ -14,6 +14,7 @@ import {
   FiBriefcase,
   FiPackage,
   FiCheckCircle,
+  FiCheckSquare,
   FiTrendingUp,
   FiShoppingBag,
   FiShoppingCart,
@@ -86,6 +87,7 @@ const NAV_GROUPS = [
     items: [
       { label: 'Products', path: '/admin/products', icon: FiShoppingBag },
       { label: 'Orders', path: '/admin/orders', icon: FiShoppingCart },
+      { label: 'Product Purchase Verification', path: '/admin/product-sales', icon: FiCheckSquare, badge: 'productPurchase' },
       { label: 'Repurchase Verification', path: '/admin/repurchase-sales', icon: FiRefreshCw, badge: 'repurchase' }
     ]
   },
@@ -127,6 +129,7 @@ const AdminLayout = () => {
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [pendingPayments, setPendingPayments] = useState(0);
   const [pendingRepurchasePayments, setPendingRepurchasePayments] = useState(0);
+  const [pendingProductPurchases, setPendingProductPurchases] = useState(0);
   const [pendingKyc, setPendingKyc] = useState(0);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -182,6 +185,7 @@ const AdminLayout = () => {
   const badgeFor = (badgeKey) => {
     if (badgeKey === 'payments') return pendingPayments;
     if (badgeKey === 'repurchase') return pendingRepurchasePayments;
+    if (badgeKey === 'productPurchase') return pendingProductPurchases;
     if (badgeKey === 'alerts') return unreadAlerts;
     if (badgeKey === 'kyc') return pendingKyc;
     return 0;
@@ -226,12 +230,17 @@ const AdminLayout = () => {
     return () => clearInterval(interval);
   }, [fetchPendingPayments]);
 
-  // Same badge pattern for pending Repurchase Store payment verifications.
+  // Same badge pattern for pending store payment verifications — one
+  // request, split into Product Store (Pre Primary members) and Repurchase
+  // Store (ACTIVE members) queues.
   const fetchPendingRepurchasePayments = useCallback(async () => {
     try {
       const res = await api.get('/api/repurchase/admin-analytics');
       if (res.data?.success) {
-        setPendingRepurchasePayments(res.data.data?.pendingCount || 0);
+        const pending = (res.data.data?.purchases || []).filter((p) => p.paymentStatus === 'PENDING_VERIFICATION');
+        const productCount = pending.filter((p) => p.storeType === 'PRODUCT_STORE').length;
+        setPendingProductPurchases(productCount);
+        setPendingRepurchasePayments(pending.length - productCount);
       }
     } catch (err) {
       // Non-critical — badge just stays at its last known count.

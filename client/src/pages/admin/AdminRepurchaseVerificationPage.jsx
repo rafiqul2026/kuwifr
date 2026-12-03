@@ -8,7 +8,38 @@ import { useNotification } from '../../hooks/useNotification';
 // pending queue instead of PackagePurchase.
 import styles from './AdminPackageAnalyticsPage.module.css';
 
-const AdminRepurchaseVerificationPage = () => {
+// One screen, two queues: Product Purchase Verification (Pre Primary
+// members' Product Store orders — KBP only, no cashback) and Repurchase
+// Verification (ACTIVE members). Approve/reject use the same endpoints.
+const STORE_COPY = {
+  PRODUCT_STORE: {
+    title: 'Product Purchase Verification',
+    subtitle: 'Verify Product Store payments from Pre Primary (new) members. Approving adds the order KBP to the member — no cashback or commission until they become ACTIVE.',
+    loading: 'Loading Product Store purchases...',
+    revenueSub: 'Gross received from Product Store orders',
+    ordersSub: 'Verified Product Store orders',
+    listHeading: 'Product Purchase Requests',
+    empty: 'No Product Store purchases found matching criteria.',
+    orderWord: 'product order',
+    confirmTitle: 'Confirm Product Order',
+    approveNote: 'This creates the order, deducts stock and adds the order KBP to the member’s total. No cashback or commission is paid — the member is a Pre Primary Member. If their KBP reaches the Entry Plan (Standard Package) requirement, their membership is activated automatically.'
+  },
+  REPURCHASE_STORE: {
+    title: 'Repurchase Store Payment Verification',
+    subtitle: 'Review pending Repurchase Store payment proofs, approve orders, and track gross revenue.',
+    loading: 'Loading Repurchase Sales Intelligence...',
+    revenueSub: 'Gross credited from repurchase orders',
+    ordersSub: 'Verified repurchase orders',
+    listHeading: 'Repurchase Requests',
+    empty: 'No repurchase requests found matching criteria.',
+    orderWord: 'repurchase order',
+    confirmTitle: 'Confirm Repurchase Order',
+    approveNote: 'This creates the order, credits Self Repurchase Cashback to their Repurchase Wallet, distributes 15-level downline commissions, and uplinks KBP to their Life Tension Free funds.'
+  }
+};
+
+const AdminRepurchaseVerificationPage = ({ store = 'REPURCHASE_STORE' }) => {
+  const copy = STORE_COPY[store] || STORE_COPY.REPURCHASE_STORE;
   const { showNotification } = useNotification();
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -25,7 +56,7 @@ const AdminRepurchaseVerificationPage = () => {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.get('/api/repurchase/admin-analytics');
+      const res = await api.get('/api/repurchase/admin-analytics', { params: { store } });
       if (res.data?.success) {
         setAnalytics(res.data.data);
       } else {
@@ -36,7 +67,7 @@ const AdminRepurchaseVerificationPage = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [store]);
 
   useEffect(() => {
     fetchAnalytics();
@@ -89,7 +120,7 @@ const AdminRepurchaseVerificationPage = () => {
     try {
       const res = await api.patch(`/api/repurchase/approve/${item._id}`);
       if (res.data?.success) {
-        showNotification(res.data.message || 'Repurchase order approved successfully!', 'success');
+        showNotification(res.data.message || 'Order approved successfully!', 'success');
         setPendingAction(null);
         fetchAnalytics();
       } else {
@@ -135,7 +166,8 @@ const AdminRepurchaseVerificationPage = () => {
     const matchesFilter =
       selectedFilter === 'ALL' ||
       (selectedFilter === 'PENDING' && p.paymentStatus === 'PENDING_VERIFICATION') ||
-      (selectedFilter === 'COMPLETED' && p.paymentStatus === 'COMPLETED');
+      (selectedFilter === 'COMPLETED' && p.paymentStatus === 'COMPLETED') ||
+      (selectedFilter === 'FAILED' && p.paymentStatus === 'FAILED');
 
     return matchesSearch && matchesFilter;
   });
@@ -144,7 +176,7 @@ const AdminRepurchaseVerificationPage = () => {
     return (
       <div className={styles.loadingWrapper}>
         <div className={styles.spinner}></div>
-        <p>Loading Repurchase Sales Intelligence...</p>
+        <p>{copy.loading}</p>
       </div>
     );
   }
@@ -153,7 +185,7 @@ const AdminRepurchaseVerificationPage = () => {
     return (
       <div className={styles.errorWrapper}>
         <span>⚠️</span>
-        <h3>Error loading repurchase analytics</h3>
+        <h3>Error loading {copy.title}</h3>
         <p>{error}</p>
         <button onClick={fetchAnalytics} className={styles.retryBtn}>Retry</button>
       </div>
@@ -165,10 +197,8 @@ const AdminRepurchaseVerificationPage = () => {
       <header className={styles.pageHeader}>
         <div>
           <span className={styles.badgeTag}>ADMIN INTELLIGENCE</span>
-          <h1 className={styles.title}>Repurchase Store Payment Verification</h1>
-          <p className={styles.subtitle}>
-            Review pending Repurchase Store payment proofs, approve orders, and track gross revenue.
-          </p>
+          <h1 className={styles.title}>{copy.title}</h1>
+          <p className={styles.subtitle}>{copy.subtitle}</p>
         </div>
         <button onClick={fetchAnalytics} className={styles.refreshBtn}>
           🔄 Refresh Data
@@ -179,13 +209,13 @@ const AdminRepurchaseVerificationPage = () => {
         <div className={styles.kpiCard}>
           <span className={styles.kpiLabel}>TOTAL APPROVED REVENUE</span>
           <h2 className={styles.kpiValueGreen}>{formatINR(analytics?.totalRevenue)}</h2>
-          <span className={styles.kpiSub}>Gross credited from repurchase orders</span>
+          <span className={styles.kpiSub}>{copy.revenueSub}</span>
         </div>
 
         <div className={styles.kpiCard}>
           <span className={styles.kpiLabel}>APPROVED ORDERS</span>
           <h2 className={styles.kpiValueBlue}>{analytics?.totalOrders || 0} Orders</h2>
-          <span className={styles.kpiSub}>Verified repurchase orders</span>
+          <span className={styles.kpiSub}>{copy.ordersSub}</span>
         </div>
 
         <div className={styles.kpiCard}>
@@ -197,7 +227,7 @@ const AdminRepurchaseVerificationPage = () => {
 
       <section className={styles.tableSection}>
         <div className={styles.tableHeaderBar}>
-          <h3 className={styles.sectionHeading}>Repurchase Requests ({filteredPurchases.length})</h3>
+          <h3 className={styles.sectionHeading}>{copy.listHeading} ({filteredPurchases.length})</h3>
 
           <div className={styles.controlsRow}>
             <input
@@ -216,6 +246,7 @@ const AdminRepurchaseVerificationPage = () => {
               <option value="ALL">All Records</option>
               <option value="PENDING">⏳ Pending Verification</option>
               <option value="COMPLETED">✅ Approved</option>
+              <option value="FAILED">✕ Rejected</option>
             </select>
           </div>
         </div>
@@ -240,7 +271,7 @@ const AdminRepurchaseVerificationPage = () => {
               {filteredPurchases.length === 0 ? (
                 <tr>
                   <td colSpan="10" className={styles.noData}>
-                    No repurchase requests found matching criteria.
+                    {copy.empty}
                   </td>
                 </tr>
               ) : (
@@ -356,7 +387,7 @@ const AdminRepurchaseVerificationPage = () => {
           <div className={styles.proofModalBox} onClick={(e) => e.stopPropagation()}>
             <div className={styles.proofModalHeader}>
               <h3>
-                {pendingAction.type === 'APPROVE' ? 'Confirm Repurchase Order' : 'Reject Payment Request'}
+                {pendingAction.type === 'APPROVE' ? copy.confirmTitle : 'Reject Payment Request'}
               </h3>
               <button onClick={closePendingAction} className={styles.proofModalClose} disabled={!!actionLoadingId}>
                 ✕
@@ -367,13 +398,10 @@ const AdminRepurchaseVerificationPage = () => {
               {pendingAction.type === 'APPROVE' ? (
                 <>
                   <p>
-                    Verify payment and <strong>PROCESS</strong> the repurchase order for Member{' '}
+                    Verify payment and <strong>PROCESS</strong> the {copy.orderWord} for Member{' '}
                     <strong>{pendingAction.item.memberId}</strong>?
                   </p>
-                  <p className={styles.confirmModalNote}>
-                    This creates the order, credits Self Repurchase Cashback to their Repurchase Wallet,
-                    distributes 15-level downline commissions, and uplinks KBP to their Life Tension Free funds.
-                  </p>
+                  <p className={styles.confirmModalNote}>{copy.approveNote}</p>
                 </>
               ) : (
                 <>

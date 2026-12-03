@@ -18,12 +18,13 @@
 
 const User = require('../models/User');
 const Withdrawal = require('../models/Withdrawal');
+const RepurchasePurchase = require('../models/RepurchasePurchase');
 
 const MAX_ALERTS = 40;
 const NON_MEMBER_ROLES = ['ADMIN', 'SUPER_ADMIN'];
 
 async function buildAlertFeed() {
-  const [recentSignups, pendingKyc, pendingWithdrawals] = await Promise.all([
+  const [recentSignups, pendingKyc, pendingWithdrawals, pendingProductPurchases] = await Promise.all([
     User.find({ role: { $nin: NON_MEMBER_ROLES } })
       .select('fullName memberId createdAt')
       .sort({ createdAt: -1 })
@@ -39,6 +40,13 @@ async function buildAlertFeed() {
     Withdrawal.find({ status: 'PENDING' })
       .populate('userId', 'fullName memberId')
       .select('userId grossAmount withdrawalNumber createdAt')
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean()
+      .catch(() => []),
+    // Pre Primary members' Product Store orders awaiting payment check.
+    RepurchasePurchase.find({ paymentStatus: 'PENDING_VERIFICATION', storeType: 'PRODUCT_STORE' })
+      .select('memberId memberName totalKSP totalKBP items createdAt')
       .sort({ createdAt: -1 })
       .limit(20)
       .lean()
@@ -85,6 +93,20 @@ async function buildAlertFeed() {
       message: `${name} (${memberId}) requested a withdrawal of ₹${Number(w.grossAmount || 0).toLocaleString('en-IN')}.`,
       createdAt: w.createdAt,
       link: '/admin/withdrawals'
+    });
+  });
+
+  pendingProductPurchases.forEach((p) => {
+    const count = p.items?.length || 0;
+    alerts.push({
+      id: `product-purchase:${p._id}`,
+      type: 'PRODUCT_PURCHASE',
+      badge: 'Action needed',
+      icon: '🛍️',
+      title: 'New Product Purchase — verify payment',
+      message: `${p.memberName || 'A member'} (${p.memberId || 'pending ID'}) bought ${count} product${count === 1 ? '' : 's'} for ₹${Number(p.totalKSP || 0).toLocaleString('en-IN')} (${Number(p.totalKBP || 0).toLocaleString('en-IN')} KBP) from the Product Store.`,
+      createdAt: p.createdAt,
+      link: '/admin/product-sales'
     });
   });
 

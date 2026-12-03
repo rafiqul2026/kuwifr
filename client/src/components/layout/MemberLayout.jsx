@@ -309,9 +309,11 @@ const MemberLayout = () => {
               <span className={styles.sidebarUserRole}>
                 {user?.memberId ? `ID: ${user.memberId}` : "Member"}
               </span>
-              <span className={styles.sidebarUserRole} style={{ fontWeight: 700, color: isPrePrimary ? '#b45309' : '#15803d' }}>
-                {isPrePrimary ? PRE_PRIMARY_LABEL : user?.status === 'ACTIVE' ? '🏅 Active Member' : ''}
-              </span>
+              {(isPrePrimary || user?.status === 'ACTIVE') && (
+                <span className={`${styles.sidebarStatusPill} ${isPrePrimary ? styles.sidebarStatusPre : styles.sidebarStatusActive}`}>
+                  {isPrePrimary ? `🌱 ${PRE_PRIMARY_LABEL}` : '🏅 Active Member'}
+                </span>
+              )}
               {isFranchise && <span className={heroStyles.badge} style={{ marginTop: 4, alignSelf: 'flex-start' }}>👑 Franchise Partner</span>}
             </div>
           </div>

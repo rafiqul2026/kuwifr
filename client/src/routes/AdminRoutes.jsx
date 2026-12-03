@@ -59,7 +59,8 @@ const AdminRoutes = () => {
         <Route path="package-sales" element={<AdminPackageAnalyticsPage />} />
 
         {/* 🛍️ Repurchase Store Payment Verification */}
-        <Route path="repurchase-sales" element={<AdminRepurchaseVerificationPage />} />
+        <Route path="product-sales" element={<AdminRepurchaseVerificationPage key="product" store="PRODUCT_STORE" />} />
+        <Route path="repurchase-sales" element={<AdminRepurchaseVerificationPage key="repurchase" store="REPURCHASE_STORE" />} />
 
         {/* Core Administrative Pages */}
         <Route path="members" element={<AdminMembersPage />} />
