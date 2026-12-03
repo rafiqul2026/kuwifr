@@ -7,6 +7,7 @@ const Rank = require('../models/Rank');
 const Package = require('../models/Package');
 const Fund = require('../models/Fund');
 const IncomeService = require('../services/income.service');
+const TransactionalEmail = require('../services/transactionalEmail.service');
 const BinaryService = require('../services/binary.service');
 const BinaryNode = require('../models/BinaryNode');
 const { getFullDownline } = require('../services/downline.service');
@@ -319,6 +320,16 @@ const activateMemberWithPackage = async (req, res, next) => {
     });
 
     const incomeResult = await IncomeService.processOrderIncome(newOrder);
+
+    await TransactionalEmail.sendPackageReceipt({
+      order: newOrder,
+      userId: member._id,
+      packageName: pkg.name,
+      amountPaid: packagePrice,
+      kbp: kbpAmount,
+      paymentMethod: 'ADMIN_MANUAL',
+      transactionId: newOrder.orderNumber
+    });
 
     res.json({
       success: true,

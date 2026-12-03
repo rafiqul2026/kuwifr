@@ -192,6 +192,14 @@ const activateIfEligible = async (userId, { trigger = 'PRODUCT_KBP', source = ''
     console.error(`KBP activation notification failed for ${user.memberId}:`, notifErr.message);
   }
 
+  // No payment was taken, so this is an activation email, not a bill.
+  await require('./transactionalEmail.service').sendMembershipActivatedEmail({
+    order,
+    userId: user._id,
+    packageName: pkg.name,
+    requiredKBP
+  });
+
   return { activated: true, memberId: user.memberId, packageName: pkg.name, requiredKBP, totalKBP, order, incomeResult };
 };
 

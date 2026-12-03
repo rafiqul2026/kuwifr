@@ -9,6 +9,7 @@ const { findSponsorByCode } = require("../utils/sponsorLookup");
 const BinaryNode = require("../models/BinaryNode");
 const BinaryService = require("../services/binary.service");
 const EmailService = require("../services/email.service");
+const TransactionalEmail = require('../services/transactionalEmail.service');
 
 // tokenVersion defaults to 0 for every existing call site that doesn't pass
 // one — matches the auth middleware's own (decoded.tokenVersion || 0)
@@ -282,6 +283,10 @@ const register = async (req, res, next) => {
     const userResponse = user.toObject();
     delete userResponse.password;
 
+    // Welcome email — awaited (bounded) so it is not cut off on serverless;
+    // never fails the signup.
+    await TransactionalEmail.sendWelcomeEmail(user._id);
+
     res.status(201).json({
       success: true,
       message: `Account created successfully! Your User ID is ${user.memberId}. Status: INACTIVE (Purchase a package to activate).`,
@@ -426,6 +431,8 @@ const registerDownlineMember = async (req, res, next) => {
       { $setOnInsert: { incomeBalance: 0, repurchaseBalance: 0, totalIncome: 0, totalWithdrawn: 0 } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     ).catch(() => {});
+
+    await TransactionalEmail.sendWelcomeEmail(user._id);
 
     res.status(201).json({
       success: true,

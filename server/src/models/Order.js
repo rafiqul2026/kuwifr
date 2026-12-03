@@ -126,6 +126,13 @@ const OrderSchema = new mongoose.Schema({
   // / 'UPI_GATEWAY' / 'ADMIN_MANUAL'` write was silently dropped by
   // Mongoose strict mode — the order saved fine but the payment method was
   // never actually recorded.
+  // Purchase receipt email to the member (transactionalEmail.service.js).
+  // sentAt is claimed atomically before sending so a receipt goes out once.
+  receiptEmail: {
+    sentAt: { type: Date, default: null },
+    status: { type: String, enum: ['SENDING', 'SENT', 'LOGGED_ONLY', 'FAILED'], default: undefined },
+    error: { type: String, default: '' }
+  },
   paymentMethod: {
     type: String,
     default: 'ONLINE_GATEWAY'

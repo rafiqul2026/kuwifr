@@ -2,6 +2,7 @@
 const mongoose = require('mongoose');
 const RepurchaseService = require('../services/repurchase.service');
 const MembershipActivationService = require('../services/membershipActivation.service');
+const TransactionalEmail = require('../services/transactionalEmail.service');
 const FundService = require('../services/fund.service');
 const User = require('../models/User');
 const Wallet = require('../models/Wallet');
@@ -310,6 +311,14 @@ const approveRepurchasePurchase = async (req, res, next) => {
     } catch (notifErr) {
       console.error(`Notification failed for approved repurchase ${purchase._id}:`, notifErr.message);
     }
+
+    // Purchase receipt email (sent once per order; never fails the approval).
+    await TransactionalEmail.sendProductReceipt({
+      purchase,
+      order: newOrder[0],
+      selfCashback,
+      kbpOnly: !buyerWasActive
+    });
 
     let message = `Repurchase order for ${user.memberId} approved.`;
     if (buyerWasActive) message += ` ₹${selfCashback.toLocaleString('en-IN')} Self Cashback credited.`;

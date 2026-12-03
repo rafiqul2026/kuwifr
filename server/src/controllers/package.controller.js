@@ -6,6 +6,7 @@ const Referral = require('../models/Referral');
 const Order = require('../models/Order');
 const BinaryService = require('../services/binary.service');
 const IncomeService = require('../services/income.service');
+const TransactionalEmail = require('../services/transactionalEmail.service');
 const { withInsurancePlan, getInsurancePlan } = require('../constants/insurancePlans');
 const {
   normalizeOptionsInput,
@@ -644,6 +645,16 @@ const purchasePackage = async (req, res, next) => {
     const incomeResult = await IncomeService.processOrderIncome(newOrder).catch((incomeErr) => {
       console.error(`Income processing failed for quick-activation of ${user.memberId}:`, incomeErr.message);
       return null;
+    });
+
+    await TransactionalEmail.sendPackageReceipt({
+      order: newOrder,
+      userId: user._id,
+      packageName: selectedPackage.name,
+      amountPaid: packagePrice,
+      kbp: packageKBP,
+      paymentMethod: 'ADMIN_MANUAL',
+      transactionId: newOrder.orderNumber
     });
 
     const updatedUser = user.toObject();

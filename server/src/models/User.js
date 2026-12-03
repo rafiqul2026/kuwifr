@@ -149,6 +149,12 @@ const UserSchema = new mongoose.Schema(
       ref: 'Rank',
       default: null
     },
+    // When the signup welcome email was sent (transactionalEmail.service.js);
+    // null = not sent. Claimed atomically so it is sent at most once.
+    welcomeEmailSentAt: {
+      type: Date,
+      default: null
+    },
     activationDate: {
       type: Date,
       default: null

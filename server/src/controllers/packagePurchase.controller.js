@@ -6,6 +6,7 @@ const Package = require('../models/Package');
 const Order = require('../models/Order');
 const Notification = require('../models/Notification');
 const IncomeService = require('../services/income.service');
+const TransactionalEmail = require('../services/transactionalEmail.service');
 const { getAmountPayable } = require('../constants/insurancePlans');
 const { checkStock, deductStock } = require('../utils/stock');
 
@@ -417,6 +418,19 @@ exports.approvePackagePurchase = async (req, res) => {
         console.error(`Notification failed for approved upgrade ${purchase._id}:`, notifErr.message);
       }
 
+      await TransactionalEmail.sendPackageReceipt({
+        purchaseRecord: purchase,
+        userId: user._id,
+        packageName: resolvedPackage.name,
+        amountPaid: purchase.packagePrice,
+        kbp: authoritativeKbp,
+        paymentMethod: purchase.paymentMethod,
+        transactionId: purchase.transactionId,
+        selectedProducts: purchase.selectedProducts,
+        isUpgrade: true,
+        previousPackageName
+      });
+
       return res.json({
         success: true,
         message: `Member ${user.memberId} successfully upgraded to ${resolvedPackage.name}!`,
@@ -483,6 +497,17 @@ exports.approvePackagePurchase = async (req, res) => {
     } catch (incomeErr) {
       console.error(`Income processing failed for approved purchase ${purchase._id}:`, incomeErr.message);
     }
+
+    await TransactionalEmail.sendPackageReceipt({
+      order: newOrder[0],
+      userId: user._id,
+      packageName: resolvedPackage.name,
+      amountPaid,
+      kbp: authoritativeKbp,
+      paymentMethod: purchase.paymentMethod,
+      transactionId: purchase.transactionId,
+      selectedProducts: purchase.selectedProducts
+    });
 
     try {
       await Notification.create({

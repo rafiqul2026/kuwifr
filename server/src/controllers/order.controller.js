@@ -5,6 +5,7 @@ const User = require('../models/User');
 const Package = require('../models/Package');
 const PackagePurchase = require('../models/PackagePurchase');
 const IncomeService = require('../services/income.service');
+const TransactionalEmail = require('../services/transactionalEmail.service');
 
 const seedOrdersIfEmpty = async () => {
   // Never fabricate a placeholder order (fake customer "Rahul Sharma", fake
@@ -508,6 +509,16 @@ const activateCashPackage = async (req, res, next) => {
     } catch (incomeErr) {
       console.error(`❌ Income processing failed for cash-activated member ${member.memberId}:`, incomeErr.message);
     }
+
+    await TransactionalEmail.sendPackageReceipt({
+      order: newOrder[0],
+      userId: member._id,
+      packageName: pkg.name,
+      amountPaid: authoritativePrice,
+      kbp: authoritativeKbp,
+      paymentMethod: 'CASH',
+      transactionId: receiptNumber || newOrder[0].orderNumber
+    });
 
     return res.json({
       success: true,
