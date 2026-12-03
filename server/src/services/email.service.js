@@ -20,8 +20,12 @@ class EmailService {
       }
     }
 
-    // Fallback to Nodemailer
-    if (!this.useResend && process.env.SMTP_HOST && process.env.SMTP_USER) {
+    // SMTP (Nodemailer): set up whenever configured — as the main sender
+    // when Resend is not configured, and as the fallback when Resend refuses
+    // a message (e.g. its sending domain is not verified). Previously it was
+    // only created when Resend was absent, so any Resend error meant the
+    // email was simply lost.
+    if (process.env.SMTP_HOST && process.env.SMTP_USER) {
       try {
         this.transporter = nodemailer.createTransport({
           host: process.env.SMTP_HOST,
@@ -62,17 +66,24 @@ class EmailService {
     try {
       // Try Resend first
       if (this.useResend) {
-        const { data, error } = await this.resendClient.emails.send({
-          from: `${process.env.EMAIL_FROM_NAME || 'KUWIFR'} <${process.env.EMAIL_FROM || 'noreply@resend.dev'}>`,
-          to: [to],
-          subject: subject,
-          html: html,
-          text: text || html?.replace(/<[^>]*>/g, '')
-        });
+        let data = null;
+        let error = null;
+        try {
+          ({ data, error } = await this.resendClient.emails.send({
+            from: `${process.env.EMAIL_FROM_NAME || 'KUWIFR'} <${process.env.EMAIL_FROM || 'noreply@resend.dev'}>`,
+            to: [to],
+            subject: subject,
+            html: html,
+            text: text || html?.replace(/<[^>]*>/g, '')
+          }));
+        } catch (resendErr) {
+          error = resendErr;
+        }
 
         if (error) {
-          console.error('Resend error:', error);
+          console.error(`Resend error (${error.name || 'error'}): ${error.message || error}`);
           if (this.transporter) {
+            console.log('↪️  Falling back to SMTP');
             return await this.sendWithNodemailer({ to, subject, html, text });
           }
           throw error;
@@ -97,7 +108,10 @@ class EmailService {
   async sendWithNodemailer({ to, subject, html, text }) {
     try {
       const mailOptions = {
-        from: `${process.env.EMAIL_FROM_NAME || 'KUWIFR'} <${process.env.EMAIL_FROM || 'noreply@kuwifr.com'}>`,
+        // SMTP providers like Gmail only send as the authenticated account
+        // (or a verified alias); a From on another domain is rewritten or
+        // lands in spam. SMTP_FROM can name a verified alias.
+        from: `${process.env.EMAIL_FROM_NAME || 'KUWIFR'} <${process.env.SMTP_FROM || process.env.SMTP_USER || process.env.EMAIL_FROM || 'noreply@kuwifr.com'}>`,
         to: to,
         subject: subject,
         html: html,
