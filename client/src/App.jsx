@@ -17,6 +17,7 @@ import PublicRoutes from './routes/PublicRoutes';
 import LoginPage from './pages/auth/LoginPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { lazyRoute, RouteFallback } from './utils/lazyRoute';
+import BuildUpdateWatcher from './components/common/BuildUpdateWatcher';
 
 // Loaded on demand (code splitting) — public visitors don't download these.
 const RegisterPage = lazyRoute(() => import('./pages/auth/RegisterPage'));
@@ -80,6 +81,7 @@ function App() {
         <ThemeProvider>
           <ShopProvider>
             <BrowserRouter>
+              <BuildUpdateWatcher />
               <div className="app">
                 <CartSlideOver />
                 <WishlistSlideOver />

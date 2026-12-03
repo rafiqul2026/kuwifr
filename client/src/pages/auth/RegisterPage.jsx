@@ -277,9 +277,13 @@ const RegisterPage = () => {
     showNotification('Credentials copied to clipboard!', 'success');
   };
 
+  // A new member is signed in right after signup — take them straight to
+  // the Product Store (Pre Primary Members shop there and collect KBP).
+  // Without a session, fall back to the login page.
   const handleProceedToLogin = () => {
     setShowWelcomeModal(false);
-    navigate('/login');
+    const signedIn = !!(localStorage.getItem('token') || localStorage.getItem('authToken'));
+    navigate(signedIn ? '/member/product-store' : '/login');
   };
 
   return (
@@ -609,7 +613,7 @@ const RegisterPage = () => {
                   className={styles.proceedLoginBtn}
                   onClick={handleProceedToLogin}
                 >
-                  Sign In with User ID →
+                  Start Shopping in the Product Store →
                 </button>
               </div>
             </div>
