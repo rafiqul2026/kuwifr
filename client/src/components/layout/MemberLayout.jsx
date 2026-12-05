@@ -323,6 +323,17 @@ const MemberLayout = () => {
             </div>
           </div>
 
+          {/* Download the App — first in the menu, above Dashboard. */}
+          {!isInstalled && (
+            <button type="button" className={`${styles.installAppBtn} ${styles.installAppTop}`} onClick={handleInstallApp}>
+              <span className={styles.installAppIcon}><FiDownload /></span>
+              <span className={styles.installAppText}>
+                <strong>Download the App</strong>
+                <small>Install KUWIFR on this device</small>
+              </span>
+            </button>
+          )}
+
           <nav className={styles.sidebarNav}>
             {visibleNavItems.map((item) => {
               if (item.isDropdown) {
@@ -397,16 +408,6 @@ const MemberLayout = () => {
               );
             })}
           </nav>
-
-          {!isInstalled && (
-            <button type="button" className={styles.installAppBtn} onClick={handleInstallApp}>
-              <span className={styles.installAppIcon}><FiDownload /></span>
-              <span className={styles.installAppText}>
-                <strong>Download the App</strong>
-                <small>Install KUWIFR on this device</small>
-              </span>
-            </button>
-          )}
 
           <div className={styles.sidebarFooter} ref={accountMenuRef}>
             <button
@@ -636,6 +637,15 @@ const MemberLayout = () => {
         </div>
 
         <nav className={styles.drawerNav}>
+          {!isInstalled && (
+            <button type="button" className={styles.installAppBtn} onClick={handleInstallApp}>
+              <span className={styles.installAppIcon}><FiDownload /></span>
+              <span className={styles.installAppText}>
+                <strong>Download the App</strong>
+                <small>Install KUWIFR on your phone</small>
+              </span>
+            </button>
+          )}
           {visibleNavItems.map((item) => {
             if (item.isDropdown) {
               return (
@@ -682,16 +692,6 @@ const MemberLayout = () => {
           })}
 
           <div className={styles.drawerDivider}></div>
-
-          {!isInstalled && (
-            <button type="button" className={styles.installAppBtn} onClick={handleInstallApp}>
-              <span className={styles.installAppIcon}><FiDownload /></span>
-              <span className={styles.installAppText}>
-                <strong>Download the App</strong>
-                <small>Install KUWIFR on your phone</small>
-              </span>
-            </button>
-          )}
 
           <button type="button" className={styles.drawerLogoutBtn} onClick={handleLogout}>
             <span className={styles.drawerNavIcon}>🚪</span>

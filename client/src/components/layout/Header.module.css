@@ -770,6 +770,25 @@
   color: var(--kw-accent-deep);
 }
 
+/* "Download the App" is a <button>, not a link — reset button styles. */
+.authItemBtn {
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  margin-top: 4px;
+  border-top: 1px solid var(--kw-border);
+  border-radius: 0 0 10px 10px;
+  padding-top: 12px;
+}
+
+.authIconApp {
+  background: linear-gradient(135deg, #fd9911, #f07c00);
+  color: #fff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chevron {
     transition: none;

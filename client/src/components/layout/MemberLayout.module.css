@@ -1445,6 +1445,12 @@
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
+/* Sidebar: sits above the menu (Dashboard first item). */
+.installAppTop {
+  margin: 0 0 12px;
+  flex-shrink: 0;
+}
+
 .installAppBtn:hover,
 .installAppBtn:active {
   transform: translateY(-1px);

@@ -4,10 +4,12 @@
 // Panel's palette (see --kw-* tokens in styles/variables.css).
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { FiSearch, FiHeart, FiShoppingBag, FiUser, FiMenu, FiX, FiChevronDown, FiChevronRight, FiPackage, FiLogOut, FiGrid, FiLogIn, FiUserPlus } from 'react-icons/fi';
+import { FiSearch, FiHeart, FiShoppingBag, FiUser, FiMenu, FiX, FiChevronDown, FiChevronRight, FiPackage, FiLogOut, FiGrid, FiLogIn, FiUserPlus, FiDownload } from 'react-icons/fi';
 import { useShop } from '../../context/ShopContext';
 import { useAuth } from '../../context/AuthContext';
 import { cdnImage } from '../../utils/imageUrl';
+import { useInstallApp } from '../../utils/pwaInstall';
+import InstallAppHelpModal from '../common/InstallAppHelpModal';
 import styles from './Header.module.css';
 
 const NAV_LINKS = [
@@ -41,6 +43,18 @@ const Header = () => {
     setActiveCategoryFilter
   } = useShop();
   const { user, isAuthenticated, logout } = useAuth();
+
+  // "Download the App" (PWA install) — same as the member panel and footer.
+  const { canPrompt, isInstalled, isIOS, promptInstall } = useInstallApp();
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const handleInstallApp = async () => {
+    setShowAccountDropdown(false);
+    if (canPrompt) {
+      const outcome = await promptInstall();
+      if (outcome !== 'unavailable') return;
+    }
+    setInstallHelpOpen(true);
+  };
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -319,6 +333,11 @@ const Header = () => {
                         <FiPackage aria-hidden="true" /> My Orders
                       </Link>
                     )}
+                    {!isInstalled && (
+                      <button type="button" className={styles.dropdownItem} onClick={handleInstallApp}>
+                        <FiDownload aria-hidden="true" /> Download the App
+                      </button>
+                    )}
                     <button type="button" className={`${styles.dropdownItem} ${styles.dropdownDanger}`} onClick={handleLogout}>
                       <FiLogOut aria-hidden="true" /> Log out
                     </button>
@@ -360,6 +379,15 @@ const Header = () => {
                         <small>Create a new member account</small>
                       </span>
                     </Link>
+                    {!isInstalled && (
+                      <button type="button" className={`${styles.authItem} ${styles.authItemBtn}`} onClick={handleInstallApp}>
+                        <span className={`${styles.authIcon} ${styles.authIconApp}`} aria-hidden="true"><FiDownload /></span>
+                        <span>
+                          <strong>Download the App</strong>
+                          <small>Install KUWIFR on this device</small>
+                        </span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -461,6 +489,7 @@ const Header = () => {
           </div>
         </div>
       )}
+      {installHelpOpen && <InstallAppHelpModal isIOS={isIOS} onClose={() => setInstallHelpOpen(false)} />}
     </>
   );
 };
