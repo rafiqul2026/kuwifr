@@ -117,7 +117,7 @@ const STYLES = `
      (it spans ~80% of the image, centred slightly above middle). */
   .logo {
     position: relative;
-    width: 36cqw; height: 36cqw;
+    width: 26cqw; height: 26cqw;
     margin: 0 auto;
     border-radius: 50%;
     overflow: hidden;
@@ -169,19 +169,21 @@ const STYLES = `
     white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
     font-size: 2.3cqw; line-height: 1.25;
   }
-  /* Authorised signature: the company signature with its seal stamped
-     beside it (same images as the franchise certificate), above the line. */
+  /* Authorised signature: round company stamp centred on the signature
+     line, with the signature written over it (same images as the
+     franchise certificate). */
   .sign { margin-top: 4.5cqw; display: flex; justify-content: flex-end; }
-  .signBlock { width: 40cqw; text-align: center; }
-  .signArea { position: relative; height: 15cqw; }
+  .signBlock { width: 34cqw; text-align: center; }
+  .signArea { position: relative; height: 12cqw; }
   .signSeal {
-    position: absolute; left: -4cqw; bottom: -1.4cqw;
-    width: 17cqw; height: auto;
-    transform: rotate(-12deg); opacity: 0.85; mix-blend-mode: multiply;
+    position: absolute; left: 50%; bottom: -1.5cqw;
+    width: 13cqw; height: auto;
+    transform: translateX(-50%) rotate(-12deg); opacity: 0.8; mix-blend-mode: multiply;
   }
   .signImg {
-    position: absolute; right: 2cqw; bottom: -1cqw;
-    width: 26cqw; height: auto; mix-blend-mode: multiply;
+    position: absolute; left: 50%; bottom: 0;
+    width: 19cqw; height: auto; transform: translateX(-50%);
+    mix-blend-mode: multiply; z-index: 1;
   }
   .signLine { border-top: 0.3cqw solid #0e2347; }
   .signTitle { display: block; margin-top: 1.1cqw; color: #0e2347; font-size: 2.6cqw; font-weight: 700; }

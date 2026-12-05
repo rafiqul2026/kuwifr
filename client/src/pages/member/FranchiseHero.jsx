@@ -38,10 +38,11 @@ const printCertificate = ({ name, memberId, code, since }) => {
   .cell.left { text-align: left; }
   .cell.left div + div { margin-top: 12px; }
   .cell.sign { text-align: center; }
-  .signArea { position: relative; height: 92px; }
-  /* Company seal stamped beside the signature, slightly askew like a real stamp. */
-  .signSeal { position: absolute; left: 2%; bottom: -4px; width: 104px; height: auto; transform: rotate(-12deg); opacity: 0.88; mix-blend-mode: multiply; }
-  .signImg { position: absolute; right: 6%; bottom: -6px; width: 150px; height: auto; mix-blend-mode: multiply; }
+  .signArea { position: relative; height: 76px; }
+  /* Round company stamp centred on the signature line (slightly askew like
+     a real stamp), with the signature written over it. */
+  .signSeal { position: absolute; left: 50%; bottom: -8px; width: 78px; height: auto; transform: translateX(-50%) rotate(-12deg); opacity: 0.82; mix-blend-mode: multiply; }
+  .signImg { position: absolute; left: 50%; bottom: -2px; width: 112px; height: auto; transform: translateX(-50%); mix-blend-mode: multiply; z-index: 1; }
   .signLine { border-top: 1px solid #1c2a2a; margin: 0 auto 6px; width: 85%; }
   .signTitle { display: block; font-size: 15px; font-weight: 700; color: #1c2a2a; letter-spacing: 0.5px; }
   .signFor { display: block; margin-top: 2px; font-size: 12px; color: #0f5752; letter-spacing: 2px; text-transform: uppercase; }

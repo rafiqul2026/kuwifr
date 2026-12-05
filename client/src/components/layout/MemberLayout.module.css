@@ -1431,13 +1431,13 @@
 .installAppBtn {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
   width: 100%;
   margin-top: 14px;
-  padding: 11px 14px;
+  padding: 6px 12px;
   background: linear-gradient(135deg, #008080 0%, #006666 100%);
   border: 1px solid #006666;
-  border-radius: 12px;
+  border-radius: 10px;
   color: #ffffff;
   text-align: left;
   cursor: pointer;
@@ -1447,7 +1447,7 @@
 
 /* Sidebar: sits above the menu (Dashboard first item). */
 .installAppTop {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   flex-shrink: 0;
 }
 
@@ -1463,19 +1463,19 @@
 }
 
 .installAppIcon {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
+  border-radius: 7px;
   background: rgba(255, 255, 255, 0.18);
 }
 
 .installAppIcon svg {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
 }
 
 .installAppText {
@@ -1486,7 +1486,7 @@
 }
 
 .installAppText strong {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1497,7 +1497,7 @@
 
 .mobileDrawer .installAppBtn {
   margin: 0 0 8px 0;
-  padding: 12px 16px;
+  padding: 7px 14px;
 }
 
 /* On the teal sidebar and teal mobile drawer, the teal "Download the App"

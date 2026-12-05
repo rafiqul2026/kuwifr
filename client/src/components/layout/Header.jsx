@@ -384,7 +384,6 @@ const Header = () => {
                         <span className={`${styles.authIcon} ${styles.authIconApp}`} aria-hidden="true"><FiDownload /></span>
                         <span>
                           <strong>Download the App</strong>
-                          <small>Install KUWIFR on this device</small>
                         </span>
                       </button>
                     )}

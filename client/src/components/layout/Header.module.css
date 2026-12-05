@@ -781,12 +781,20 @@
   margin-top: 4px;
   border-top: 1px solid var(--kw-border);
   border-radius: 0 0 10px 10px;
-  padding-top: 12px;
 }
 
 .authIconApp {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 14px;
   background: linear-gradient(135deg, #fd9911, #f07c00);
   color: #fff;
+}
+
+.authItemBtn {
+  padding-top: 9px;
+  padding-bottom: 7px;
 }
 
 @media (prefers-reduced-motion: reduce) {
