@@ -329,7 +329,6 @@ const MemberLayout = () => {
               <span className={styles.installAppIcon}><FiDownload /></span>
               <span className={styles.installAppText}>
                 <strong>Download the App</strong>
-                <small>Install KUWIFR on this device</small>
               </span>
             </button>
           )}
@@ -642,7 +641,6 @@ const MemberLayout = () => {
               <span className={styles.installAppIcon}><FiDownload /></span>
               <span className={styles.installAppText}>
                 <strong>Download the App</strong>
-                <small>Install KUWIFR on your phone</small>
               </span>
             </button>
           )}
