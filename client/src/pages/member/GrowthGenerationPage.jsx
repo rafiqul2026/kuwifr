@@ -510,7 +510,7 @@ const GrowthGenerationPage = () => {
           <div className={styles.tooltipHeader}>
             <strong>Member Overview</strong>
             <span className={hoveredNode.status === 'ACTIVE' ? styles.statusActive : styles.statusInactive}>
-              ● {hoveredNode.status ? memberStatusLabel(hoveredNode.status) : 'ACTIVE'}
+              ● {hoveredNode.status ? memberStatusLabel(hoveredNode.status, hoveredNode.totalKBP) : 'ACTIVE'}
             </span>
           </div>
           <div className={styles.tooltipBody}>

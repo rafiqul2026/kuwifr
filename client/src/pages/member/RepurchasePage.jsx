@@ -7,7 +7,7 @@ import { useNotification } from '../../hooks/useNotification';
 import { takeRepurchasePrefill } from '../../utils/repurchasePrefill';
 import styles from './RepurchasePage.module.css';
 import { formatProductSize } from '../../utils/productWeight';
-import { PRE_PRIMARY_LABEL, PRODUCT_STORE_PATH, REPURCHASE_STORE_PATH, memberStatusLabel } from '../../utils/memberStatus';
+import { PRODUCT_STORE_PATH, REPURCHASE_STORE_PATH, memberStatusLabel, memberStageName } from '../../utils/memberStatus';
 // Reuses the exact same manual-UPI QR / UTR / screenshot checkout modal
 // already proven for Buy Package (PackagesPage.jsx) — same look, same
 // verification flow, just fed from this page's cart instead of a package.
@@ -499,7 +499,7 @@ const RepurchasePage = () => {
               <div className={styles.ppHeroMain}>
                 <span className={styles.ppBadge}>
                   <span className={styles.ppBadgeDot} aria-hidden="true" />
-                  {PRE_PRIMARY_LABEL}
+                  {memberStageName(user?.status, membership?.totalKBP ?? user?.totalKBP)}
                 </span>
                 <h1 id="pp-hero-title" className={styles.ppTitle}>Product Store</h1>
                 <p className={styles.ppLead}>
@@ -1005,7 +1005,7 @@ const RepurchasePage = () => {
                             <td><span className={styles.kbpPointChip}>{m.totalKBP?.toLocaleString() || 0} KBP</span></td>
                             <td>
                               <span className={`${styles.statusChip} ${m.status === 'ACTIVE' ? styles.statusActive : styles.statusInactive}`}>
-                                {m.status ? memberStatusLabel(m.status) : 'ACTIVE'}
+                                {m.status ? memberStatusLabel(m.status, m.totalKBP) : 'ACTIVE'}
                               </span>
                             </td>
                           </tr>

@@ -117,15 +117,15 @@ const STYLES = `
      (it spans ~80% of the image, centred slightly above middle). */
   .logo {
     position: relative;
-    width: 58cqw; height: 58cqw;
+    width: 36cqw; height: 36cqw;
     margin: 0 auto;
     border-radius: 50%;
     overflow: hidden;
-    box-shadow: 0 1.6cqw 3.4cqw rgba(14, 61, 134, 0.28);
+    box-shadow: 0 1.2cqw 2.6cqw rgba(14, 61, 134, 0.26);
   }
   .logo img { position: absolute; width: 126%; height: 126%; left: -13%; top: -10.1%; max-width: none; }
   .title {
-    margin: 5cqw 0 5cqw;
+    margin: 4.4cqw 0 5cqw;
     text-align: center;
     color: #0b2c66;
     font-family: "Oswald", "Arial Narrow", sans-serif;
@@ -169,11 +169,23 @@ const STYLES = `
     white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
     font-size: 2.3cqw; line-height: 1.25;
   }
-  .sign { margin-top: 4cqw; display: flex; justify-content: flex-end; }
-  .sign span {
-    color: #0e2347; font-size: 2.6cqw; font-weight: 500;
-    padding-bottom: 1.6cqw; border-bottom: 0.3cqw solid #0e2347; min-width: 25cqw; text-align: center;
+  /* Authorised signature: the company signature with its seal stamped
+     beside it (same images as the franchise certificate), above the line. */
+  .sign { margin-top: 4.5cqw; display: flex; justify-content: flex-end; }
+  .signBlock { width: 40cqw; text-align: center; }
+  .signArea { position: relative; height: 15cqw; }
+  .signSeal {
+    position: absolute; left: -4cqw; bottom: -1.4cqw;
+    width: 17cqw; height: auto;
+    transform: rotate(-12deg); opacity: 0.85; mix-blend-mode: multiply;
   }
+  .signImg {
+    position: absolute; right: 2cqw; bottom: -1cqw;
+    width: 26cqw; height: auto; mix-blend-mode: multiply;
+  }
+  .signLine { border-top: 0.3cqw solid #0e2347; }
+  .signTitle { display: block; margin-top: 1.1cqw; color: #0e2347; font-size: 2.6cqw; font-weight: 700; }
+  .signFor { display: block; margin-top: 0.3cqw; color: #0e3d86; font-size: 1.9cqw; font-weight: 500; letter-spacing: 0.1cqw; text-transform: uppercase; }
   .bottom {
     background: #0e3d86;
     color: #fff;
@@ -243,7 +255,17 @@ ${toolbar}
         <div class="fields">${rows}
         </div>
       </div>
-      <div class="sign"><span>Authorised Signature</span></div>
+      <div class="sign">
+        <div class="signBlock">
+          <div class="signArea">
+            <img class="signSeal" src="${origin}/certificate/seal.png" alt="KUWIFR Services Pvt. Ltd. seal" />
+            <img class="signImg" src="${origin}/certificate/signature.png" alt="Authorised signature" />
+          </div>
+          <div class="signLine"></div>
+          <span class="signTitle">Authorised Signature</span>
+          <span class="signFor">For KUWIFR Services Pvt. Ltd.</span>
+        </div>
+      </div>
     </div>
     <div class="bottom">${esc(CARD_FOOTER)}</div>
   </div>

@@ -28,7 +28,7 @@ import {
   FiDownload
 } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
-import { isPrePrimaryStatus, PRE_PRIMARY_LABEL, PRODUCT_STORE_PATH } from '../../utils/memberStatus';
+import { isNotActivatedStatus, memberStage, INACTIVE_LABEL, PRE_PRIMARY_LABEL, PRODUCT_STORE_PATH } from '../../utils/memberStatus';
 import useFranchiseMembership from "../../hooks/useFranchiseMembership";
 import heroStyles from "../../pages/member/FranchiseHero.module.css";
 import { useInstallApp } from "../../utils/pwaInstall";
@@ -88,11 +88,12 @@ const MemberLayout = () => {
   const [packageDropdownOpen, setPackageDropdownOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const { user, logout, impersonation, stopImpersonation } = useAuth();
-  // Pre Primary Members (not yet ACTIVE) shop in the Product Store; ACTIVE
-  // members in the Repurchase Store.
-  const isPrePrimary = user?.role === 'MEMBER' && isPrePrimaryStatus(user?.status);
+  // Members who are not activated yet (Inactive / Pre Primary) shop in the
+  // Product Store; ACTIVE members in the Repurchase Store.
+  const notActivated = user?.role === 'MEMBER' && isNotActivatedStatus(user?.status);
+  const stage = user?.role === 'MEMBER' ? memberStage(user?.status, user?.totalKBP) : null;
   const visibleNavItems = navItems.map((item) =>
-    item.id === 'repurchase' && isPrePrimary
+    item.id === 'repurchase' && notActivated
       ? { ...item, id: 'product_store', label: 'Product Store', path: PRODUCT_STORE_PATH }
       : item
   );
@@ -309,10 +310,14 @@ const MemberLayout = () => {
               <span className={styles.sidebarUserRole}>
                 {user?.memberId ? `ID: ${user.memberId}` : "Member"}
               </span>
-              {(isPrePrimary || user?.status === 'ACTIVE') && (
-                <span className={`${styles.sidebarStatusPill} ${isPrePrimary ? styles.sidebarStatusPre : styles.sidebarStatusActive}`}>
-                  {isPrePrimary ? `🌱 ${PRE_PRIMARY_LABEL}` : '🏅 Active Member'}
-                </span>
+              {stage === 'ACTIVE' && (
+                <span className={`${styles.sidebarStatusPill} ${styles.sidebarStatusActive}`}>🏅 Active Member</span>
+              )}
+              {stage === 'PRE_PRIMARY' && (
+                <span className={`${styles.sidebarStatusPill} ${styles.sidebarStatusPre}`}>🌱 {PRE_PRIMARY_LABEL}</span>
+              )}
+              {stage === 'INACTIVE' && (
+                <span className={`${styles.sidebarStatusPill} ${styles.sidebarStatusInactive}`}>○ {INACTIVE_LABEL}</span>
               )}
               {isFranchise && <span className={heroStyles.badge} style={{ marginTop: 4, alignSelf: 'flex-start' }}>👑 Franchise Partner</span>}
             </div>

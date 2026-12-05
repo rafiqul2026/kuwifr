@@ -143,7 +143,8 @@ const getMembershipStatus = async (req, res, next) => {
       data: {
         ...progress,
         status: user.status,
-        isPrePrimary: !progress.active && ['INACTIVE', 'PENDING_VERIFICATION'].includes(user.status),
+        isPrePrimary: !progress.active && ['INACTIVE', 'PENDING_VERIFICATION'].includes(user.status) && progress.totalKBP > 0,
+        stage: progress.active ? 'ACTIVE' : progress.totalKBP > 0 ? 'PRE_PRIMARY' : 'INACTIVE',
         justActivated: activated
       }
     });
@@ -543,6 +544,7 @@ const getDashboardStats = async (req, res, next) => {
         name: m.fullName,
         memberId: m.memberId,
         status: m.status,
+        totalKBP: Number(m.totalKBP) || 0,
         joinedAt: m.createdAt,
         level: (m.depth || 0) + 1
       }));
@@ -705,6 +707,7 @@ const toDisplayNode = (node, isRoot = false) => {
     fullName: node.fullName,
     email: node.email,
     status: node.status,
+    totalKBP: node.totalKBP || 0,
     currentPackage: node.packageName,
     packageType: node.packageType || null,
     personalKbp: node.personalKbp || 0,
@@ -1071,7 +1074,7 @@ const getUserById = async (req, res, next) => {
   try {
     const { id } = req.params;
     const user = await User.findById(id)
-      .select('fullName email phoneNumber memberId referralCode status binarySide activePackageId activationDate createdAt sponsorId')
+      .select('fullName email phoneNumber memberId referralCode status totalKBP binarySide activePackageId activationDate createdAt sponsorId')
       .populate('sponsorId', 'fullName memberId referralCode email')
       .populate('activePackageId', 'name type price kbp');
 
@@ -1148,7 +1151,7 @@ const getTeam = async (req, res, next) => {
     }
 
     const teamMembers = await User.find(query)
-      .select('fullName email phoneNumber status joinedDate memberId referralCode binarySide sponsorId createdAt')
+      .select('fullName email phoneNumber status totalKBP joinedDate memberId referralCode binarySide sponsorId createdAt')
       .populate('activePackageId', 'name type price kbp')
       .populate('sponsorId', 'fullName memberId')
       .sort({ createdAt: -1 })

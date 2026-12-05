@@ -624,7 +624,7 @@ class BinaryService {
     if (!rootNode) return null;
 
     const user = await User.findById(userId)
-      .select('fullName email memberId referralCode sponsorId binarySide status activePackageId')
+      .select('fullName email memberId referralCode sponsorId binarySide status totalKBP activePackageId')
       .populate('activePackageId', 'name type kbp')
       .populate('sponsorId', 'fullName memberId referralCode')
       .lean();
@@ -703,6 +703,7 @@ class BinaryService {
       personalKbp,
       repurchaseKbp,
       status: user?.status || 'ACTIVE',
+      totalKBP: Number(user?.totalKBP) || 0,
       side: user ? user.binarySide || 'root' : 'root',
       binaryLevel: rootNode.level || 1,
       leftVolume: rootNode.leftVolume || 0,
@@ -746,7 +747,7 @@ class BinaryService {
   }
 
   async getTeamStats(userId) {
-    const directReferrals = await User.find({ sponsorId: userId }).select('fullName email status createdAt binarySide memberId');
+    const directReferrals = await User.find({ sponsorId: userId }).select('fullName email status totalKBP createdAt binarySide memberId');
     const binaryNode = await BinaryNode.findOne({ userId });
 
     return {
@@ -856,7 +857,7 @@ class BinaryService {
     const subtreeUserIds = await this._walkSubtreeIds(startId);
 
     const membersList = await User.find({ _id: { $in: subtreeUserIds } })
-      .select('memberId fullName email phoneNumber status activePackageId createdAt binarySide')
+      .select('memberId fullName email phoneNumber status totalKBP activePackageId createdAt binarySide')
       .populate('activePackageId', 'name')
       .lean();
 

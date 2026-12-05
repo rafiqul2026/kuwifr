@@ -6,7 +6,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './DashboardPage.module.css';
-import { PRE_PRIMARY_LABEL, PRODUCT_STORE_PATH, memberStatusLabel } from '../../utils/memberStatus';
+import { PRODUCT_STORE_PATH, memberStatusLabel, memberStageName, isPrePrimaryMember } from '../../utils/memberStatus';
 import heroStyles from './FranchiseHero.module.css';
 import useFranchiseMembership from '../../hooks/useFranchiseMembership';
 
@@ -105,15 +105,18 @@ const DashboardPage = () => {
   const accountStatus = stats?.accountStatus || user?.status;
   const isActiveMember = accountStatus === 'ACTIVE';
   const membership = stats?.membership || null;
+  const memberKBP = membership?.totalKBP ?? user?.totalKBP ?? 0;
+  const stageName = memberStageName(accountStatus, memberKBP);
 
   // An automatic KBP activation shows up in the dashboard payload first —
   // refresh the signed-in user so the menu (Product Store → Repurchase
   // Store) and every other page see the new status too.
   useEffect(() => {
-    if (stats?.accountStatus && user?.status && stats.accountStatus !== user.status) {
+    const kbpChanged = membership && user && Number(membership.totalKBP || 0) !== Number(user.totalKBP || 0);
+    if ((stats?.accountStatus && user?.status && stats.accountStatus !== user.status) || kbpChanged) {
       checkAuth?.();
     }
-  }, [stats?.accountStatus, user?.status, checkAuth]);
+  }, [stats?.accountStatus, user?.status, membership, user, checkAuth]);
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -463,7 +466,7 @@ const DashboardPage = () => {
           <div className={styles.heroDecorBlobB} aria-hidden="true"></div>
           <div className={styles.heroMain}>
             <span className={styles.heroPill}>
-              {isActiveMember ? '🏅 ACTIVE MEMBERSHIP' : `🛍️ ${PRE_PRIMARY_LABEL}`}
+              {isActiveMember ? '🏅 ACTIVE MEMBERSHIP' : isPrePrimaryMember(accountStatus, memberKBP) ? `🌱 ${stageName}` : `○ ${stageName}`}
             </span>
             <h1 className={styles.heroTitle}>
               Welcome back, {user?.fullName || 'Member'}
@@ -494,7 +497,7 @@ const DashboardPage = () => {
               ) : null}
               &nbsp;·&nbsp;
               <span className={isActiveMember ? styles.heroStatusPillActive : styles.heroStatusPillInactive}>
-                ● {memberStatusLabel(accountStatus)}
+                ● {memberStatusLabel(accountStatus, memberKBP)}
               </span>
             </p>
             <Link
@@ -567,7 +570,11 @@ const DashboardPage = () => {
             <div className={styles.membershipProgressHead}>
               <div className={styles.noticeIconBox}>⚡</div>
               <div className={styles.noticeTextBox}>
-                <h4>You are a {PRE_PRIMARY_LABEL} — unlock ACTIVE MEMBERSHIP</h4>
+                <h4>
+                  {isPrePrimaryMember(accountStatus, memberKBP)
+                    ? 'You are a Pre Primary Member — unlock ACTIVE MEMBERSHIP'
+                    : 'Your ID is Inactive — buy any product to become a Pre Primary Member'}
+                </h4>
                 <p>
                   {membership && membership.requiredKBP > 0
                     ? `Collect ${membership.requiredKBP.toLocaleString('en-IN')} KBP from product purchases to activate the ${membership.entryPackageName} (${membership.entryPackageBadge}).`
@@ -999,7 +1006,7 @@ const DashboardPage = () => {
                       <span
                         className={m.status === 'ACTIVE' ? styles.recentStatusPillActive : styles.recentStatusPillInactive}
                       >
-                        {memberStatusLabel(m.status)}
+                        {memberStatusLabel(m.status, m.totalKBP)}
                       </span>
                     </div>
                   ))}

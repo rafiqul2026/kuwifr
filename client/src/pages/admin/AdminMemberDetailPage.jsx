@@ -152,7 +152,7 @@ const AdminMemberDetailPage = () => {
           <div className={styles.profileMetaRow}>
             <span className={styles.memberIdChip}>{user.memberId || '—'}</span>
             <span className={`${styles.statusChip} ${styles['status_' + (user.status || 'INACTIVE')]}`}>
-              {memberStatusLabel(user.status)}
+              {memberStatusLabel(user.status, user.totalKBP)}
             </span>
             <button
               type="button"

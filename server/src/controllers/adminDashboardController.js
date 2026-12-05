@@ -44,7 +44,7 @@ const getDashboardTelemetry = async (req, res, next) => {
       User.countDocuments({ role: { $ne: 'ADMIN' }, status: 'ACTIVE' }),
       User.countDocuments({ role: { $ne: 'ADMIN' }, createdAt: { $gte: todayStart } }),
       User.find({ role: { $ne: 'ADMIN' } })
-        .select('fullName email phoneNumber memberId status createdAt')
+        .select('fullName email phoneNumber memberId status totalKBP createdAt')
         .sort({ createdAt: -1 })
         .limit(6)
         .lean()

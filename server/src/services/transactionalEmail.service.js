@@ -217,11 +217,11 @@ ${detailRows([
   ['Mobile', esc(claimed.phoneNumber || '')],
   ['Sponsor', sponsor],
   ['Joined on', esc(istDate(claimed.createdAt))],
-  ['Account status', 'Pre Primary Member — not yet activated']
+  ['Account status', 'Inactive — buy any product to become a Pre Primary Member']
 ])}
 <h3 style="font-size:15px;margin:18px 0 6px;color:#111827;">How to activate your membership</h3>
 <ul style="font-size:13.5px;line-height:1.7;padding-left:18px;margin:0;">
-  <li>As a Pre Primary Member, buy products from the Product Store — every product adds KBP to your account. No cashback is paid before activation. Reach the Entry Plan KBP (Standard Package) and your membership activates automatically.</li>
+  <li>Buy any product from the Product Store and you become a Pre Primary Member — every product adds KBP to your account. No cashback is paid before activation. Reach the Entry Plan KBP (Standard Package) and your membership activates automatically.</li>
   <li>Or buy a package directly to activate right away.</li>
   <li>Commissions, level income and all other benefits start once your membership is ACTIVE.</li>
 </ul>
@@ -235,7 +235,7 @@ ${button(loginUrl, 'Sign in to your account')}
       `User ID (login): ${claimed.memberId}`,
       `Registered email: ${claimed.email}`,
       claimed.sponsorId?.memberId ? `Sponsor: ${claimed.sponsorId.fullName} (${claimed.sponsorId.memberId})` : '',
-      'Account status: Pre Primary Member — not yet activated',
+      'Account status: Inactive — buy any product to become a Pre Primary Member',
       '',
       'Buy products from the Product Store to collect KBP (Standard Package activates automatically at the Entry Plan KBP), or buy a package.',
       `Sign in: ${loginUrl}`,

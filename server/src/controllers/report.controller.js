@@ -116,7 +116,7 @@ const getAdminDashboard = async (req, res, next) => {
       User.countDocuments({ ...memberQuery, status: 'ACTIVE' }).catch(() => 0),
       User.countDocuments({ ...memberQuery, createdAt: { $gte: todayStart } }).catch(() => 0),
       User.find(memberQuery)
-        .select('fullName email memberId status createdAt')
+        .select('fullName email memberId status totalKBP createdAt')
         .sort({ createdAt: -1 })
         .limit(6)
         .lean()
@@ -242,7 +242,7 @@ const getMemberReport = async (req, res, next) => {
 
     const [members, total, active, newPeriod] = await Promise.all([
       User.find(query)
-        .select('fullName email phoneNumber status role joinedDate sponsorId')
+        .select('fullName email phoneNumber status totalKBP role joinedDate sponsorId')
         .populate('sponsorId', 'fullName email')
         .sort({ joinedDate: -1, createdAt: -1 })
         .skip(skip)
@@ -600,7 +600,7 @@ const getMemberIncomeReport = async (req, res, next) => {
 const getMemberTeamReport = async (req, res, next) => {
   try {
     const userId = req.userId || req.user?.id || req.user?._id;
-    const members = await User.find({ sponsorId: userId }).select('fullName email phoneNumber status joinedDate').lean();
+    const members = await User.find({ sponsorId: userId }).select('fullName email phoneNumber status totalKBP joinedDate').lean();
     res.status(200).json({
       success: true,
       data: { members: members || [] }

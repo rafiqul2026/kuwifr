@@ -129,7 +129,7 @@ class ReportService {
 
     // Recent Registrations
     const recentRegistrations = await User.find()
-      .select('fullName email status createdAt')
+      .select('fullName email status totalKBP createdAt')
       .sort({ createdAt: -1 })
       .limit(10);
 

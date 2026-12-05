@@ -318,6 +318,12 @@
   border: 1px solid #fcd34d;
 }
 
+.sidebarStatusInactive {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
 .sidebarNav {
   display: flex;
   flex-direction: column;

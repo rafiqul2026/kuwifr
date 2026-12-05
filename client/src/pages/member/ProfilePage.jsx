@@ -350,7 +350,7 @@ const ProfilePage = () => {
               <div className={styles.heroStatItem}>
                 <span className={styles.statLabel}>STATUS</span>
                 <strong className={activeUser?.status === 'ACTIVE' ? styles.statValueActive : styles.statValueInactive}>
-                  {activeUser?.status ? memberStatusLabel(activeUser.status) : '—'}
+                  {activeUser?.status ? memberStatusLabel(activeUser.status, activeUser.totalKBP) : '—'}
                 </strong>
               </div>
             </div>

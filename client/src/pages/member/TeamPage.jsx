@@ -325,7 +325,7 @@ const TeamPage = () => {
             >
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active Members</option>
-              <option value="INACTIVE">Pre Primary Members</option>
+              <option value="INACTIVE">Inactive / Pre Primary Members</option>
             </select>
 
             <button
@@ -449,7 +449,7 @@ const TeamPage = () => {
                                   <td className={styles.tdStatus}>
                                     <span className={isActive ? styles.badgeActive : styles.badgeInactive}>
                                       <span className={styles.statusDot}></span>
-                                      {memberStatusLabel(member.status)}
+                                      {memberStatusLabel(member.status, member.totalKBP)}
                                     </span>
                                   </td>
 
@@ -506,7 +506,7 @@ const TeamPage = () => {
                 </div>
                 <h4 className={styles.heroName}>{viewMember.fullName}</h4>
                 <span className={viewMember.status === 'ACTIVE' ? styles.badgeActiveHero : styles.badgeInactiveHero}>
-                  {memberStatusLabel(viewMember.status)}
+                  {memberStatusLabel(viewMember.status, viewMember.totalKBP)}
                 </span>
               </div>
 

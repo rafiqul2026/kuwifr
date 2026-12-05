@@ -171,7 +171,7 @@ const searchMembersForActivation = async (req, res, next) => {
         { phoneNumber: { $regex: new RegExp(rawEscaped, 'i') } }
       ]
     })
-      .select('memberId fullName email phoneNumber status sponsorId kyc activePackageId')
+      .select('memberId fullName email phoneNumber status totalKBP sponsorId kyc activePackageId')
       .limit(10)
       .lean();
 
@@ -377,7 +377,7 @@ const getPendingKYC = async (req, res, next) => {
 
     const [users, total] = await Promise.all([
       User.find(filter)
-        .select('fullName email phoneNumber memberId status kyc createdAt sponsorId')
+        .select('fullName email phoneNumber memberId status totalKBP kyc createdAt sponsorId')
         .populate('sponsorId', 'fullName memberId')
         .sort(sort)
         .skip((pageNum - 1) * limitNum)

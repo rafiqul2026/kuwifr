@@ -233,7 +233,7 @@ const AdminMembersPage = () => {
               onClick={() => setFilterStatus(status)}
               className={`${styles.tabBtn} ${filterStatus === status ? styles.tabBtnActive : ''}`}
             >
-              {status === 'ALL' ? 'ALL' : memberStatusLabel(status)}
+              {status === 'ALL' ? 'ALL' : status === 'INACTIVE' ? 'INACTIVE / PRE PRIMARY' : memberStatusLabel(status)}
             </button>
           ))}
         </div>
@@ -320,7 +320,7 @@ const AdminMembersPage = () => {
                       </td>
                       <td>
                         <span className={`${styles.badge} ${getStatusBadgeClass(member.status)}`}>
-                          {memberStatusLabel(member.status)}
+                          {memberStatusLabel(member.status, member.totalKBP)}
                         </span>
                       </td>
                       <td className={styles.dateCell}>
@@ -341,7 +341,7 @@ const AdminMembersPage = () => {
                             className={styles.statusSelect}
                           >
                             <option value="ACTIVE">Active</option>
-                            <option value="INACTIVE">Pre Primary (Inactive)</option>
+                            <option value="INACTIVE">Inactive / Pre Primary</option>
                             <option value="SUSPENDED">Suspend</option>
                             <option value="DEACTIVATED">Deactivate</option>
                           </select>
@@ -416,7 +416,7 @@ const AdminMembersPage = () => {
                       style={{ flex: 1.4 }}
                     >
                       <option value="ACTIVE">Set Active</option>
-                      <option value="INACTIVE">Set Pre Primary (Inactive)</option>
+                      <option value="INACTIVE">Set Inactive</option>
                       <option value="SUSPENDED">Suspend</option>
                       <option value="DEACTIVATED">Deactivate</option>
                     </select>
@@ -565,7 +565,7 @@ const AdminMembersPage = () => {
                   <label>Account Status</label>
                   <div>
                     <span className={`${styles.badge} ${getStatusBadgeClass(selectedMember.status)}`}>
-                      {memberStatusLabel(selectedMember.status)}
+                      {memberStatusLabel(selectedMember.status, selectedMember.totalKBP)}
                     </span>
                   </div>
                 </div>
@@ -629,7 +629,7 @@ const AdminMembersPage = () => {
                   aria-label="Member status"
                 >
                   <option value="ACTIVE">Active</option>
-                  <option value="INACTIVE">Pre Primary (Inactive)</option>
+                  <option value="INACTIVE">Inactive / Pre Primary</option>
                   <option value="SUSPENDED">Suspend</option>
                   <option value="DEACTIVATED">Deactivate</option>
                 </select>

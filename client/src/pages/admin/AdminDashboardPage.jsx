@@ -391,7 +391,7 @@ const AdminDashboardPage = () => {
                       <td className={styles.secondaryCell}>{user.email}</td>
                       <td>
                         <span className={`${styles.badge} ${styles[user.status?.toLowerCase() || 'inactive']}`}>
-                          {memberStatusLabel(user.status)}
+                          {memberStatusLabel(user.status, user.totalKBP)}
                         </span>
                       </td>
                       <td className={styles.dateCell}>
