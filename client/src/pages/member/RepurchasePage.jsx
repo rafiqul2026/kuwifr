@@ -7,6 +7,8 @@ import { useNotification } from '../../hooks/useNotification';
 import { takeRepurchasePrefill } from '../../utils/repurchasePrefill';
 import styles from './RepurchasePage.module.css';
 import { formatProductSize } from '../../utils/productWeight';
+import { cdnImage, cdnSrcSet } from '../../utils/imageUrl';
+import MobileCart from '../../components/member/MobileCart';
 import { PRODUCT_STORE_PATH, REPURCHASE_STORE_PATH, memberStatusLabel, memberStageName } from '../../utils/memberStatus';
 // Reuses the exact same manual-UPI QR / UTR / screenshot checkout modal
 // already proven for Buy Package (PackagesPage.jsx) — same look, same
@@ -166,6 +168,7 @@ const RepurchasePage = () => {
   }, [isProductStore, checkAuth]);
   const [products, setProducts] = useState([]);
   const [cart, setCart] = useState({});
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [levelStats, setLevelStats] = useState([]);
   const [directCount, setDirectCount] = useState(0);
   const [maxUnlockedLevel, setMaxUnlockedLevel] = useState(0);
@@ -341,6 +344,13 @@ const RepurchasePage = () => {
       selfIncome: Math.round(totalKBP * SELF_REPURCHASE_RATE * 100) / 100
     };
   }, [cart, products]);
+
+  const cartItems = useMemo(
+    () => Object.keys(cart)
+      .map((id) => ({ product: products.find((p) => p.id === id), qty: cart[id] }))
+      .filter((it) => it.product),
+    [cart, products]
+  );
 
   // Step 1: open the manual-UPI checkout modal (was previously an instant,
   // no-payment-step API call — see submitRepurchasePurchase's doc comment
@@ -689,7 +699,7 @@ const RepurchasePage = () => {
 
       {/* ================= TAB 1: PRODUCT STORE ================= */}
       {activeTab === 'store' && (
-        <section id="product-store-catalog" className={styles.storeContainer}>
+        <section id="product-store-catalog" className={`${styles.storeContainer} ${cartItems.length > 0 ? styles.storeHasCart : ''}`}>
           <div className={styles.storeMain}>
             <div className={styles.filterToolbar}>
               <div className={styles.searchBox}>
@@ -729,7 +739,8 @@ const RepurchasePage = () => {
                     <div className={styles.prodImageWrap}>
                       {prod.images?.[0] ? (
                         <img
-                          src={prod.images[0].url}
+                          src={cdnImage(prod.images[0].url, 400)}
+                          srcSet={cdnSrcSet(prod.images[0].url, 400)}
                           alt={prod.name}
                           className={styles.prodImage}
                           loading="lazy"
@@ -768,7 +779,7 @@ const RepurchasePage = () => {
                           <strong className={styles.cashbackVal}>+₹{selfCashback.toLocaleString()}</strong>
                         </div>
                       ) : (
-                        <div className={styles.cashbackPill} title="Counts toward ACTIVE MEMBERSHIP">
+                        <div className={`${styles.cashbackPill} ${styles.kbpPill}`} title="Counts toward ACTIVE MEMBERSHIP">
                           <span className={styles.cashbackLabel}>Adds</span>
                           <strong className={styles.cashbackVal}>+{prod.kbp.toLocaleString()} KBP</strong>
                         </div>
@@ -866,6 +877,25 @@ const RepurchasePage = () => {
               </button>
             </div>
           </aside>
+
+          {/* Phones / small tablets: cart bar + order summary sheet */}
+          {!checkoutStep && (
+            <MobileCart
+              items={cartItems}
+              totals={calculateCartTotals}
+              isActiveMember={isActiveMember}
+              selfRatePercent={Math.round(SELF_REPURCHASE_RATE * 100)}
+              open={mobileCartOpen}
+              onOpen={() => setMobileCartOpen(true)}
+              onClose={() => setMobileCartOpen(false)}
+              onQuantityChange={handleQuantityChange}
+              onPlaceOrder={() => {
+                setMobileCartOpen(false);
+                handleOpenCheckout();
+              }}
+              busy={purchasing}
+            />
+          )}
         </section>
       )}
 

@@ -1319,8 +1319,12 @@
   .storeContainer {
     grid-template-columns: 1fr;
   }
+  /* Replaced by the cart bar + sheet (components/member/MobileCart). */
   .checkoutSidebar {
-    position: static;
+    display: none;
+  }
+  .storeHasCart {
+    padding-bottom: 72px;
   }
   .productGrid3,
   .fundsCardGrid3 {
@@ -1329,7 +1333,6 @@
 }
 
 @media (max-width: 680px) {
-  .productGrid3,
   .fundsCardGrid3 {
     grid-template-columns: 1fr;
   }
@@ -1728,4 +1731,62 @@
   .ppPrimaryBtn {
     transition: none;
   }
+}
+
+/* 🛍️ Store on phones: two compact products per row, whole photo visible */
+@media (max-width: 992px) {
+  .storeContainer { grid-template-columns: minmax(0, 1fr); }
+  .productGrid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+}
+
+@media (max-width: 680px) {
+  /* The member layout already pads the page. */
+  .repurchaseContainer { padding-left: 0; padding-right: 0; }
+
+  .productGrid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+  .filterToolbar { padding: 12px; gap: 10px; }
+  .searchBox input { font-size: 16px; } /* below 16px iOS zooms the page on focus */
+  .categoryWrap {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -12px;
+    padding: 0 12px;
+    scrollbar-width: none;
+  }
+  .categoryWrap::-webkit-scrollbar { display: none; }
+  .categoryChip { flex: 0 0 auto; white-space: nowrap; padding: 8px 12px; }
+
+  .modernCard { padding: 10px; border-radius: 12px; min-width: 0; }
+  .prodImageWrap { margin: -10px -10px 8px; border-radius: 12px 12px 0 0; }
+  .prodImage { padding: 6px; }
+
+  .cardHeader { margin-bottom: 5px; }
+  .prodCat { display: none; }
+  .kbpPointBadge { font-size: 10.5px; padding: 2px 6px; }
+
+  .prodTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.35;
+    min-height: 0;
+    margin-bottom: 5px;
+  }
+  .prodWeight { margin: 0 0 4px; font-size: 11.5px; }
+
+  .pricingRow { flex-direction: column; align-items: flex-start; gap: 6px; margin: auto 0 8px; }
+  .kspPrice { font-size: 16px; }
+  .kspLabel { font-size: 10.5px; }
+  .mrpPrice { flex-wrap: wrap; gap: 0 5px; color: #737373; }
+  .cashbackPill { flex-direction: row; align-items: center; gap: 5px; }
+  .kbpPill { display: none; } /* same number as the KBP badge above */
+
+  .stockNote { margin-bottom: 6px; font-size: 11px; }
+  .cardAction { margin-top: 0; }
+  .addCartBtn { min-height: 38px; padding: 0 6px; }
+  .qtyControl { min-height: 38px; padding: 2px; box-sizing: border-box; }
+  .qtyControl button { width: 36px; height: 32px; font-size: 16px; }
 }
