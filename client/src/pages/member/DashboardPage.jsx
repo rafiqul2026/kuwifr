@@ -1,7 +1,8 @@
 // client/src/pages/member/DashboardPage.jsx
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { FiDownload } from 'react-icons/fi';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../hooks/useNotification';
@@ -9,6 +10,8 @@ import styles from './DashboardPage.module.css';
 import { PRODUCT_STORE_PATH, memberStatusLabel, memberStageName, isPrePrimaryMember } from '../../utils/memberStatus';
 import heroStyles from './FranchiseHero.module.css';
 import useFranchiseMembership from '../../hooks/useFranchiseMembership';
+import { useInstallApp } from '../../utils/pwaInstall';
+import InstallAppHelpModal from '../../components/common/InstallAppHelpModal';
 
 // Member-side "skip/close" for the notification bar (docx follow-up: "so
 // member can skip or close the notification, for comfortable use of the
@@ -77,6 +80,18 @@ const DashboardPage = () => {
   const { isFranchise, since: franchiseSince } = useFranchiseMembership();
   const { showNotification } = useNotification();
 
+  // "Download App" (PWA install) on phones/tablets, where the side menu that
+  // holds the same button is closed. Hidden inside the installed app.
+  const { canPrompt, isInstalled, isIOS, promptInstall } = useInstallApp();
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const handleInstallApp = async () => {
+    if (canPrompt) {
+      const outcome = await promptInstall();
+      if (outcome !== 'unavailable') return;
+    }
+    setInstallHelpOpen(true);
+  };
+
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -110,13 +125,18 @@ const DashboardPage = () => {
 
   // An automatic KBP activation shows up in the dashboard payload first —
   // refresh the signed-in user so the menu (Product Store → Repurchase
-  // Store) and every other page see the new status too.
+  // Store) and every other page see the new status too. At most once per
+  // payload: if the payload is the older of the two, refreshing the user
+  // can't make them match and would otherwise repeat forever.
+  const syncedStats = useRef(null);
   useEffect(() => {
+    if (!stats || syncedStats.current === stats) return;
     const kbpChanged = membership && user && Number(membership.totalKBP || 0) !== Number(user.totalKBP || 0);
     if ((stats?.accountStatus && user?.status && stats.accountStatus !== user.status) || kbpChanged) {
+      syncedStats.current = stats;
       checkAuth?.();
     }
-  }, [stats?.accountStatus, user?.status, membership, user, checkAuth]);
+  }, [stats, membership, user, checkAuth]);
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -406,6 +426,11 @@ const DashboardPage = () => {
               <span className={styles.greetingDot}></span>
               MEMBER DASHBOARD
             </div>
+            {!isInstalled && (
+              <button type="button" className={styles.downloadAppBtn} onClick={handleInstallApp}>
+                <FiDownload aria-hidden="true" /> Download App
+              </button>
+            )}
           </div>
 
           <div className={styles.headerActions}>
@@ -1165,6 +1190,7 @@ const DashboardPage = () => {
         </section>
       </div>
     </div>
+    {installHelpOpen && <InstallAppHelpModal isIOS={isIOS} onClose={() => setInstallHelpOpen(false)} />}
     </>
   );
 };

@@ -2157,3 +2157,49 @@
     margin-left: 0;
   }
 }
+
+/* "Download App" at the top right — phones/tablets only; on wider screens
+   the always-open side menu has it (same 1024px breakpoint as MemberLayout). */
+.downloadAppBtn {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .headerLeft {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .headerLeft .greetingBadge {
+    margin-bottom: 0;
+    white-space: nowrap;
+  }
+
+  .downloadAppBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 10px;
+    background: #fd9911;
+    color: #1c2a2a;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .downloadAppBtn:active {
+    background: #e8850a;
+  }
+
+  .downloadAppBtn:focus-visible {
+    outline: 2px solid #008080;
+    outline-offset: 2px;
+  }
+}
