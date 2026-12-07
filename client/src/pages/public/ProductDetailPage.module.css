@@ -15,7 +15,8 @@
 }
 
 .imageWrap {
-  background: #f8fafc;
+  background: #ffffff;
+  border: 1px solid #eef0f3;
   border-radius: 16px;
   overflow: hidden;
   aspect-ratio: 1 / 1;
@@ -24,7 +25,7 @@
 .image {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -52,13 +53,13 @@
   border: 2px solid transparent;
   padding: 0;
   cursor: pointer;
-  background: #f8fafc;
+  background: #ffffff;
 }
 
 .thumbBtn img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -220,14 +221,16 @@
 
 .relatedImage {
   width: 100%;
-  height: 140px;
-  object-fit: cover;
+  aspect-ratio: 1 / 1;
+  object-fit: contain; /* whole product, never cropped */
+  padding: 10px;
+  box-sizing: border-box;
   display: block;
 }
 
 .relatedImagePlaceholder {
   width: 100%;
-  height: 140px;
+  aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;

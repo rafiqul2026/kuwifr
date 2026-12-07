@@ -657,8 +657,8 @@
   height: 44px;
   flex-shrink: 0;
   border-radius: 8px;
-  object-fit: cover;
-  background: #f3f3f3;
+  object-fit: contain;
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;

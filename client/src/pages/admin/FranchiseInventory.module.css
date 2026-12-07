@@ -1298,10 +1298,10 @@
 }
 
 .productImg {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1;
   width: 100%;
-  object-fit: cover;
-  background: #f4f3ef;
+  object-fit: contain;
+  background: #ffffff;
   display: grid;
   place-items: center;
   color: var(--faint);

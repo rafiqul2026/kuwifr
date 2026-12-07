@@ -106,15 +106,19 @@
 
 .cardImageWrap {
   position: relative;
+  overflow: hidden;
   width: 100%;
-  height: 150px;
-  background: #f3f3f3;
+  aspect-ratio: 1 / 1;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f0f0;
 }
 
 .cardImage {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain; /* whole product, never cropped */
+  padding: 10px;
+  box-sizing: border-box;
   display: block;
 }
 
@@ -441,7 +445,8 @@
 .imageSlot img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #ffffff;
   display: block;
 }
 

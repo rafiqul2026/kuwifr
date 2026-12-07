@@ -169,21 +169,24 @@
 .kuwifr-card-img-wrap {
   position: relative;
   width: 100%;
-  height: 230px;
-  background-color: #f6f3ec;
+  aspect-ratio: 1 / 1;
+  background-color: #ffffff;
+  border-bottom: 1px solid #f0ede6;
   overflow: hidden;
 }
 
 .kuwifr-card-img-wrap img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain; /* whole product, never cropped */
+  padding: 10px;
+  box-sizing: border-box;
   display: block;
   transition: transform 0.4s ease;
 }
 
 .kuwifr-product-card:hover .kuwifr-card-img-wrap img {
-  transform: scale(1.06);
+  transform: scale(1.03);
 }
 
 .kuwifr-card-img-placeholder {

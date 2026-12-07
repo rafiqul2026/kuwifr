@@ -311,7 +311,7 @@
   height: 40px;
   flex-shrink: 0;
   border-radius: 8px;
-  object-fit: cover;
+  object-fit: contain;
   background: var(--kw-surface-alt);
   display: inline-flex;
   align-items: center;

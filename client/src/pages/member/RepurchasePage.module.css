@@ -389,16 +389,19 @@
 
 .prodImageWrap {
   margin: -16px -16px 12px -16px;
-  height: 140px;
+  aspect-ratio: 1 / 1;
   border-radius: 14px 14px 0 0;
   overflow: hidden;
-  background: #f3f3f3;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f0f0;
 }
 
 .prodImage {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain; /* whole product, never cropped */
+  padding: 10px;
+  box-sizing: border-box;
   display: block;
 }
 
