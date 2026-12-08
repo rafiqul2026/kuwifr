@@ -5,7 +5,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../hooks/useNotification';
 import styles from './GrowthGenerationPage.module.css';
-import { memberStatusLabel } from '../../utils/memberStatus';
+import { memberStatusLabel, isPrePrimaryMember, PRE_PRIMARY_LABEL } from '../../utils/memberStatus';
 
 // Node colour per package tier — same palette as the package cards on
 // PackagesPage.jsx (THEME_COLORS). Keyed by the stable Package.type code the
@@ -38,6 +38,9 @@ const packageTierOf = (node) => {
   }
   return null;
 };
+
+// No package yet, but has collected product KBP — own colour in the tree.
+const isPrePrimaryNode = (node) => !packageTierOf(node) && isPrePrimaryMember(node?.status, node?.memberKBP);
 
 /**
  * Modern Slim Curved Connector matching enterprise genealogy layouts (1.2px)
@@ -102,7 +105,8 @@ const GrowthGenerationNode = ({ node, onNodeClick, onVacantClick, onMouseEnter, 
   // rather than stopping wherever a child happens to already exist.
   const showChildRow = !isVacant && !isMore;
   const tier = !isVacant && !isMore ? packageTierOf(node) : null;
-  const tierClass = !isVacant && !isMore ? styles[tier ? tier.className : 'pkgNone'] : '';
+  const isPrePrimary = !isVacant && !isMore && isPrePrimaryNode(node);
+  const tierClass = !isVacant && !isMore ? styles[tier ? tier.className : isPrePrimary ? 'pkgPrePrimary' : 'pkgNone'] : '';
 
   const handleClick = (e) => {
     e.stopPropagation();
@@ -135,7 +139,7 @@ const GrowthGenerationNode = ({ node, onNodeClick, onVacantClick, onMouseEnter, 
             ? 'This position already has a member — click to expand and view them'
             : isVacant
               ? 'Open Position — click to register a new member here'
-              : `${node.fullName} — ${tier ? (/package/i.test(tier.label) ? tier.label : tier.label + ' Package') : 'No active package'}. Click to view their growth generation`
+              : `${node.fullName} — ${tier ? (/package/i.test(tier.label) ? tier.label : tier.label + ' Package') : isPrePrimary ? PRE_PRIMARY_LABEL : 'No active package'}. Click to view their growth generation`
         }
       >
         <div className={styles.avatarPill}>
@@ -443,8 +447,13 @@ const GrowthGenerationPage = () => {
           </div>
         </div>
 
-        {/* Colour key: each member's node is tinted by the package they hold. */}
-        <div className={styles.packageLegend} aria-label="Package colour key">
+        {/* Colour key: each member's node is tinted by the package they hold,
+            or as Pre Primary before their first package. */}
+        <div className={styles.packageLegend} aria-label="Member colour key">
+          <span className={`${styles.legendItem} ${styles.pkgPrePrimary}`}>
+            <span className={styles.legendSwatch} aria-hidden="true" />
+            {PRE_PRIMARY_LABEL}
+          </span>
           {PACKAGE_TIERS.map((t) => (
             <span key={t.type} className={`${styles.legendItem} ${styles[t.className]}`}>
               <span className={styles.legendSwatch} aria-hidden="true" />
@@ -510,7 +519,7 @@ const GrowthGenerationPage = () => {
           <div className={styles.tooltipHeader}>
             <strong>Member Overview</strong>
             <span className={hoveredNode.status === 'ACTIVE' ? styles.statusActive : styles.statusInactive}>
-              ● {hoveredNode.status ? memberStatusLabel(hoveredNode.status, hoveredNode.totalKBP) : 'ACTIVE'}
+              ● {hoveredNode.status ? memberStatusLabel(hoveredNode.status, hoveredNode.memberKBP) : 'ACTIVE'}
             </span>
           </div>
           <div className={styles.tooltipBody}>

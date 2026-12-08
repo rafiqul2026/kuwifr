@@ -703,7 +703,10 @@ class BinaryService {
       personalKbp,
       repurchaseKbp,
       status: user?.status || 'ACTIVE',
-      totalKBP: Number(user?.totalKBP) || 0,
+      // The member's OWN KBP (User.totalKBP) — decides Inactive vs Pre
+      // Primary. Not the same as totalKBP below, which is the tree node's
+      // volume and includes the downline's.
+      memberKBP: Number(user?.totalKBP) || 0,
       side: user ? user.binarySide || 'root' : 'root',
       binaryLevel: rootNode.level || 1,
       leftVolume: rootNode.leftVolume || 0,

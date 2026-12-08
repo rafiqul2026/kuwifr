@@ -707,7 +707,7 @@ const toDisplayNode = (node, isRoot = false) => {
     fullName: node.fullName,
     email: node.email,
     status: node.status,
-    totalKBP: node.totalKBP || 0,
+    memberKBP: node.memberKBP || 0,
     currentPackage: node.packageName,
     packageType: node.packageType || null,
     personalKbp: node.personalKbp || 0,
@@ -1265,6 +1265,7 @@ const memberToRow = (member, level) => ({
   phoneNumber: member.phoneNumber,
   memberId: member.memberId || member.referralCode,
   status: member.status,
+  totalKBP: Number(member.totalKBP) || 0, // own KBP: Inactive vs Pre Primary
   position: member.binarySide === 'right' ? 'R' : 'L',
   positionLabel: member.binarySide === 'right' ? 'Right' : 'Left',
   packageName: member.activePackageId?.name || member.currentPackage || 'No Active Package',
