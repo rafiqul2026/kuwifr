@@ -232,6 +232,102 @@ const getAllOrders = async (req, res, next) => {
   }
 };
 
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// "Filter Package" value for the Pre Primary Member list.
+const PRE_PRIMARY_FILTER = 'PRE_PRIMARY';
+
+/**
+ * Pre Primary Member rows for the Package Sales Report: members who are not
+ * activated yet but have collected product KBP (same rule as
+ * client/src/utils/memberStatus.js). One row per member with their product
+ * purchases added up, in the same shape as a package sale. With a date range,
+ * only purchases inside it count and members without one are left out.
+ */
+const getPrePrimaryReport = async ({ search, sponsorId, startDate, endDate, page, limit }) => {
+  const memberQuery = {
+    role: 'MEMBER',
+    status: { $in: ['INACTIVE', 'PENDING_VERIFICATION'] },
+    totalKBP: { $gt: 0 }
+  };
+
+  const cleanSponsorId = String(sponsorId || '').trim();
+  if (cleanSponsorId) {
+    const sponsor = await User.findOne({
+      memberId: { $regex: new RegExp(`^${escapeRegex(cleanSponsorId)}$`, 'i') }
+    }).select('_id').lean();
+    if (!sponsor) return { rows: [], total: 0 };
+    memberQuery.sponsorId = sponsor._id;
+  }
+
+  const cleanSearch = String(search || '').trim();
+  if (cleanSearch) {
+    const rx = new RegExp(escapeRegex(cleanSearch), 'i');
+    memberQuery.$or = [{ memberId: rx }, { email: rx }, { fullName: rx }];
+  }
+
+  const members = await User.find(memberQuery)
+    .select('fullName email phoneNumber memberId totalKBP createdAt')
+    .lean();
+  if (members.length === 0) return { rows: [], total: 0 };
+
+  const orderQuery = {
+    userId: { $in: members.map((m) => m._id) },
+    orderType: 'REPURCHASE',
+    packageId: null,
+    paymentStatus: 'COMPLETED'
+  };
+  const hasDateRange = Boolean(startDate || endDate);
+  if (hasDateRange) {
+    orderQuery.createdAt = {};
+    if (startDate) orderQuery.createdAt.$gte = new Date(startDate);
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      orderQuery.createdAt.$lte = end;
+    }
+  }
+  const orders = await Order.find(orderQuery)
+    .select('userId totalAmount kbpGenerated products.name products.quantity createdAt')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const ordersByMember = new Map();
+  orders.forEach((order) => {
+    const key = String(order.userId);
+    if (!ordersByMember.has(key)) ordersByMember.set(key, []);
+    ordersByMember.get(key).push(order);
+  });
+
+  const rows = members
+    .filter((m) => !hasDateRange || ordersByMember.has(String(m._id)))
+    .map((m) => {
+      const own = ordersByMember.get(String(m._id)) || [];
+      const quantities = new Map();
+      own.forEach((o) => (o.products || []).forEach((p) => {
+        quantities.set(p.name, (quantities.get(p.name) || 0) + (Number(p.quantity) || 1));
+      }));
+      return {
+        _id: m._id,
+        userId: { _id: m._id, fullName: m.fullName, email: m.email, phoneNumber: m.phoneNumber, memberId: m.memberId },
+        customerName: m.fullName,
+        packageName: 'Pre Primary Member',
+        products: [...quantities].map(([name, quantity]) => ({ name, quantity })),
+        totalAmount: own.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0),
+        kbpGenerated: hasDateRange
+          ? own.reduce((sum, o) => sum + (Number(o.kbpGenerated) || 0), 0)
+          : Number(m.totalKBP) || 0,
+        status: 'PRE PRIMARY',
+        // Latest product purchase (null if the KBP has no order behind it).
+        createdAt: own[0]?.createdAt || null
+      };
+    })
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+      || String(a._id).localeCompare(String(b._id)));
+
+  return { rows: rows.slice((page - 1) * limit, page * limit), total: rows.length };
+};
+
 /**
  * Admin: Get Package Sales Report combining Orders & PackagePurchases (Cash)
  */
@@ -239,6 +335,7 @@ const getPackageSalesReport = async (req, res, next) => {
   try {
     await seedOrdersIfEmpty();
     const { packageName, search, sponsorId, startDate, endDate, page = 1, limit = 20 } = req.query;
+    const isPrePrimary = packageName === PRE_PRIMARY_FILTER;
 
     // "Is this a package order" — orderType was, until now, never actually
     // persisted: Order.js's schema never declared the field, so Mongoose's
@@ -280,7 +377,7 @@ const getPackageSalesReport = async (req, res, next) => {
     // ID)" — resolve the sponsor by memberId, then restrict to orders placed
     // by that sponsor's DIRECT sponsees. Applied ON TOP OF (not instead of)
     // the free-text `search`, so an admin can combine both.
-    if (sponsorId && sponsorId.trim()) {
+    if (!isPrePrimary && sponsorId && sponsorId.trim()) {
       const sponsor = await User.findOne({
         memberId: { $regex: new RegExp(`^${sponsorId.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
       }).select('_id');
@@ -301,8 +398,8 @@ const getPackageSalesReport = async (req, res, next) => {
     // silently overwrites the first — so every condition is instead pushed
     // into `andConditions` and combined with `$and`, which lets a query
     // object hold any number of independent $or clauses safely.
-    if (search) {
-      const cleanSearch = search.trim();
+    if (!isPrePrimary && search) {
+      const cleanSearch = escapeRegex(search.trim());
       const matchingUsers = await User.find({
         $or: [
           { memberId: { $regex: cleanSearch, $options: 'i' } },
@@ -329,14 +426,23 @@ const getPackageSalesReport = async (req, res, next) => {
     const pageLimit = Math.max(1, parseInt(limit, 10) || 20);
     const skip = (currentPage - 1) * pageLimit;
 
-    const [orders, total, stats] = await Promise.all([
-      Order.find(query)
-        .populate('userId', 'fullName email phoneNumber memberId')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(pageLimit)
-        .lean(),
-      Order.countDocuments(query),
+    const loadPackageSales = async () => {
+      const [rows, count] = await Promise.all([
+        Order.find(query)
+          .populate('userId', 'fullName email phoneNumber memberId')
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(pageLimit)
+          .lean(),
+        Order.countDocuments(query)
+      ]);
+      return { rows, total: count };
+    };
+
+    const [{ rows: orders, total }, stats] = await Promise.all([
+      isPrePrimary
+        ? getPrePrimaryReport({ search, sponsorId, startDate, endDate, page: currentPage, limit: pageLimit })
+        : loadPackageSales(),
       Order.aggregate([
         { $match: PACKAGE_ORDER_MATCH },
         {

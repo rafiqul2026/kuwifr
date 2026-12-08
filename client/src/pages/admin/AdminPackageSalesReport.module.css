@@ -289,6 +289,54 @@
   font-weight: 600;
 }
 
+/* Same brown as Pre Primary members in the Growth Generation tree */
+.statusPrePrimary {
+  background-color: #fdf3e7;
+  color: #92400e;
+  white-space: nowrap;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1px solid #f3f3f3;
+}
+
+.pagerInfo {
+  font-size: 13px;
+  color: #525252;
+}
+
+.pagerButtons {
+  display: flex;
+  gap: 8px;
+}
+
+.pagerBtn {
+  padding: 8px 14px;
+  background-color: #ffffff;
+  color: #123332;
+  border: 1px solid #d4d4d4;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pagerBtn:hover:not(:disabled) {
+  border-color: #008080;
+  color: #008080;
+}
+
+.pagerBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .emptyState {
   text-align: center;
   padding: 48px;

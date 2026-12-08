@@ -1,8 +1,15 @@
 // client/src/pages/admin/AdminPackageSalesReport.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import api from "../../services/api";
 import { useNotification } from "../../hooks/useNotification";
+import { PRE_PRIMARY_LABEL } from "../../utils/memberStatus";
 import styles from "./AdminPackageSalesReport.module.css";
+
+// "Filter Package" value the server answers with the Pre Primary Member list.
+const PRE_PRIMARY_FILTER = "PRE_PRIMARY";
+
+const productsText = (products) =>
+  (products || []).map((p) => (p.quantity > 1 ? `${p.name} × ${p.quantity}` : p.name)).join(", ");
 
 export default function AdminPackageSalesReport() {
   const { showNotification } = useNotification();
@@ -14,7 +21,10 @@ export default function AdminPackageSalesReport() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [selectedPackage, setSelectedPackage] = useState("ALL");
-  const [pagination, setPagination] = useState({ page: 1, pages: 1 });
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const isPrePrimary = selectedPackage === PRE_PRIMARY_FILTER;
+  // Only the newest request may fill the table when filters change quickly.
+  const latestRequest = useRef(0);
 
   // Modal State for Cash Package Activation
   const [showModal, setShowModal] = useState(false);
@@ -40,6 +50,7 @@ export default function AdminPackageSalesReport() {
   const [searchError, setSearchError] = useState("");
 
   const fetchReport = async (page = 1) => {
+    const requestId = ++latestRequest.current;
     try {
       setLoading(true);
       const res = await api.get("/api/admin/package-sales-report", {
@@ -53,6 +64,7 @@ export default function AdminPackageSalesReport() {
         },
         withCredentials: true,
       });
+      if (requestId !== latestRequest.current) return;
       if (res.data.success) {
         setSales(res.data.data.sales);
         setStats(res.data.data.statistics);
@@ -60,8 +72,12 @@ export default function AdminPackageSalesReport() {
       }
     } catch (err) {
       console.error("Failed to fetch package sales report:", err);
+      if (requestId !== latestRequest.current) return;
+      setSales([]);
+      setPagination({ page: 1, pages: 1, total: 0 });
+      showNotification(err.response?.data?.message || "Could not load the report. Please try again.", "error");
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   };
 
@@ -247,6 +263,7 @@ export default function AdminPackageSalesReport() {
             className={styles.filterSelect}
           >
             <option value="ALL">All Packages</option>
+            <option value={PRE_PRIMARY_FILTER}>{PRE_PRIMARY_LABEL}</option>
             <option value="Standard Package">Standard Package</option>
             <option value="Starter Package">Starter Package</option>
             <option value="Growth Package">Growth Package</option>
@@ -263,11 +280,11 @@ export default function AdminPackageSalesReport() {
           <table className={styles.table}>
             <thead className={styles.tableHead}>
               <tr>
-                <th>Date & Time</th>
+                <th>{isPrePrimary ? "Last Purchase" : "Date & Time"}</th>
                 <th>Member Details</th>
-                <th>Package Tier</th>
-                <th>Product Included</th>
-                <th>Amount</th>
+                <th>{isPrePrimary ? "Member Stage" : "Package Tier"}</th>
+                <th>{isPrePrimary ? "Products Bought" : "Product Included"}</th>
+                <th>{isPrePrimary ? "Total Amount" : "Amount"}</th>
                 <th>KBP Earned</th>
                 <th>Status</th>
               </tr>
@@ -276,23 +293,25 @@ export default function AdminPackageSalesReport() {
               {loading ? (
                 <tr><td colSpan="7" className={styles.emptyState}>Loading report records...</td></tr>
               ) : sales.length === 0 ? (
-                <tr><td colSpan="7" className={styles.emptyState}>No package sales records found.</td></tr>
+                <tr><td colSpan="7" className={styles.emptyState}>{isPrePrimary ? "No Pre Primary Members found." : "No package sales records found."}</td></tr>
               ) : (
                 sales.map((item) => (
                   <tr key={item._id}>
                     <td className={`${styles.tableCell} ${styles.dateCell}`}>
-                      {new Date(item.createdAt).toLocaleString()}
+                      {item.createdAt ? new Date(item.createdAt).toLocaleString() : "—"}
                     </td>
                     <td className={styles.tableCell}>
                       <div className={styles.memberName}>{item.customerName || item.userId?.fullName || "N/A"}</div>
                       <div className={styles.memberId}>{item.userId?.memberId || "N/A"}</div>
                     </td>
                     <td className={`${styles.tableCell} ${styles.packageName}`}>{item.packageName}</td>
-                    <td className={styles.tableCell}>{item.products?.[0]?.name || "Standard Kit"}</td>
+                    <td className={styles.tableCell}>
+                      {isPrePrimary ? productsText(item.products) || "—" : item.products?.[0]?.name || "Standard Kit"}
+                    </td>
                     <td className={`${styles.tableCell} ${styles.amount}`}>₹{item.totalAmount?.toLocaleString()}</td>
                     <td className={`${styles.tableCell} ${styles.kbpEarned}`}>+{item.kbpGenerated} KBP</td>
                     <td className={styles.tableCell}>
-                      <span className={styles.statusBadge}>{item.status || "COMPLETED"}</span>
+                      <span className={`${styles.statusBadge} ${isPrePrimary ? styles.statusPrePrimary : ""}`}>{item.status || "COMPLETED"}</span>
                     </td>
                   </tr>
                 ))
@@ -300,6 +319,31 @@ export default function AdminPackageSalesReport() {
             </tbody>
           </table>
         </div>
+        {!loading && pagination.total > 0 && (
+          <div className={styles.pager}>
+            <span className={styles.pagerInfo}>
+              {pagination.total.toLocaleString("en-IN")} {isPrePrimary ? "member" : "sale"}{pagination.total === 1 ? "" : "s"} · Page {pagination.page} of {pagination.pages}
+            </span>
+            <div className={styles.pagerButtons}>
+              <button
+                type="button"
+                className={styles.pagerBtn}
+                disabled={pagination.page <= 1}
+                onClick={() => fetchReport(pagination.page - 1)}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className={styles.pagerBtn}
+                disabled={pagination.page >= pagination.pages}
+                onClick={() => fetchReport(pagination.page + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Cash Activation Modal */}
