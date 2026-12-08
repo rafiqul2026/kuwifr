@@ -197,15 +197,11 @@ const sendWelcomeEmail = async (userId) => {
       { $set: { welcomeEmailSentAt: new Date() } },
       { new: true }
     )
-      .select('fullName memberId email phoneNumber sponsorId createdAt')
-      .populate({ path: 'sponsorId', select: 'fullName memberId' })
+      .select('fullName memberId email phoneNumber createdAt')
       .lean();
     if (!claimed) return { success: false, skipped: 'ALREADY_SENT' };
 
     const loginUrl = `${siteUrl()}/login`;
-    const sponsor = claimed.sponsorId && claimed.sponsorId.memberId
-      ? `${esc(claimed.sponsorId.fullName)} (${esc(claimed.sponsorId.memberId)})`
-      : '';
 
     const body = `
 <h2 style="margin:0 0 6px;font-size:20px;color:#111827;">Welcome to KUWIFR, ${esc(claimed.fullName)}! 🎉</h2>
@@ -215,7 +211,6 @@ ${detailRows([
   ['Name', esc(claimed.fullName)],
   ['Registered email', esc(claimed.email)],
   ['Mobile', esc(claimed.phoneNumber || '')],
-  ['Sponsor', sponsor],
   ['Joined on', esc(istDate(claimed.createdAt))],
   ['Account status', 'Inactive — buy any product to become a Pre Primary Member']
 ])}
@@ -234,7 +229,6 @@ ${button(loginUrl, 'Sign in to your account')}
       'Your account has been created successfully.',
       `User ID (login): ${claimed.memberId}`,
       `Registered email: ${claimed.email}`,
-      claimed.sponsorId?.memberId ? `Sponsor: ${claimed.sponsorId.fullName} (${claimed.sponsorId.memberId})` : '',
       'Account status: Inactive — buy any product to become a Pre Primary Member',
       '',
       'Buy products from the Product Store to collect KBP (Standard Package activates automatically at the Entry Plan KBP), or buy a package.',
